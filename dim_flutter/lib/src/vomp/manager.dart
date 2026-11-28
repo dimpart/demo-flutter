@@ -31,6 +31,7 @@
 import 'dart:io';
 
 import 'package:dim_client/common.dart' show ID;
+import 'package:lnc/log.dart';
 import 'package:magpipe/magpipe.dart';
 
 import 'pipeline.dart';
@@ -46,7 +47,7 @@ import 'speedometer.dart';
 /// Embedded in MagpieClient and driven by its keepAlive() - the tick
 /// runs BEFORE hub.keepAlive, so the probe PING refreshes the pipe's
 /// last-send time and the hub adds no duplicate heartbeat.
-class PipeManager with PayloadMixIn {
+class PipeManager with PayloadMixIn, Logging {
   PipeManager({required MagHub hub, this.onPipelinesReady})
       : _hub = hub, _speedo = PipeSpeedometer(hub: hub);
 
@@ -245,6 +246,45 @@ class PipeManager with PayloadMixIn {
     return list;
   }
 
+  /// How many bridge endpoints are configured (ready or not): zero means
+  /// the app has no bridges at all, a non-zero count with empty [myBridges]
+  /// means the handshakes are on their way back (e.g. after background).
+  int get bridgeEndpointCount => _bridgeStates.length;
+
+  /// Snapshot of the peer's candidate paths with their live link states
+  /// (one entry per registered bridge/direct endpoint) - the connecting
+  /// UI renders this so the user sees which lines are being tried.
+  List<PipeStatus> status(ID did) {
+    final peer = _peers[did];
+    if (peer == null) {
+      return const [];
+    }
+    final list = <PipeStatus>[];
+    for (var entry in peer.bridges.entries) {
+      final link = _hub.getBridgeLink(entry.key);
+      final ready = link != null && link.ready;
+      list.add(PipeStatus(
+        bridge: true,
+        remote: entry.key,
+        ready: ready,
+        rtt: ready
+            ? _speedo.rttOf(bridge: true, remote: entry.key, bid: entry.value.bid)
+            : null,
+      ));
+    }
+    for (var remote in peer.sockets.keys) {
+      final link = _hub.getDirectLink(remote);
+      final ready = link != null && link.ready;
+      list.add(PipeStatus(
+        bridge: false,
+        remote: remote,
+        ready: ready,
+        rtt: ready ? _speedo.rttOf(bridge: false, remote: remote, bid: 0) : null,
+      ));
+    }
+    return list;
+  }
+
   /// The NAT mappings my bridges observed: entries of my 'magpie-sockets'
   /// list for dial/accept signaling (deduped, all-cone NAT shares one).
   List<SocketEntry> get mySockets {
@@ -345,9 +385,16 @@ class PipeManager with PayloadMixIn {
   Set<ID>? onPacketReceived(Packet packet, MagLink link) {
     final senders = _resolveOwners(link, packet);
     if (packet.command == Command.PONG) {
-      if (_speedo.onPongReceived(packet, link) && senders != null) {
+      if (!_speedo.onPongReceived(packet, link)) {
+        _logPong('ignored (no start_time): ${link.remoteAddress}');
+      } else if (senders == null || senders.isEmpty) {
+        // the probe round-trip worked, but the endpoint answers no
+        // registered peer - the re-handshake likely changed the bid
+        _logPong('unresolved owner: ${link.remoteAddress}');
+      } else {
         for (var did in senders) {
           if (_connected.add(did)) {
+            logInfo('[magpie] pipelines ready: $did');
             onPipelinesReady?.call(did);
           }
         }
@@ -356,6 +403,20 @@ class PipeManager with PayloadMixIn {
       _onFail(packet, link.remoteAddress);
     }
     return senders;
+  }
+
+  // rate-limited PONG diagnostics: an unanswered or unresolved probe is
+  // the reason a connecting call never leaves 'Connecting' - make it
+  // visible (the wire counters keep moving either way)
+  static DateTime? _lastPongLog;
+
+  void _logPong(String msg) {
+    final now = DateTime.now();
+    if (_lastPongLog != null && now.difference(_lastPongLog!) < const Duration(seconds: 5)) {
+      return;
+    }
+    _lastPongLog = now;
+    logWarning('[magpie] $msg');
   }
 
   /// Bridge 'FAIL' with 'src-target'/'sources' (maglink.md #7): the
@@ -536,6 +597,24 @@ class PipeManager with PayloadMixIn {
     }
     return (addr, port);
   }
+}
+
+/// Snapshot of one candidate path of a peer: the endpoint as registered
+/// by the signaling, plus the live link state (the connecting UI renders
+/// these so the user sees which lines are being tried).
+class PipeStatus {
+  PipeStatus({required this.bridge, required this.remote, required this.ready, this.rtt});
+
+  final bool bridge;
+
+  /// the peer's bridge server, or its direct endpoint
+  final SocketAddress remote;
+
+  /// whether the link has completed its handshake
+  final bool ready;
+
+  /// latest probe sample in milliseconds (null = not measured yet)
+  final double? rtt;
 }
 
 /// Per bridge endpoint bookkeeping: the bid set permitted in the current

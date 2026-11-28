@@ -126,13 +126,14 @@ class MicRecorder with Logging {
     if (!await recorder.hasPermission()) {
       throw StateError('microphone permission denied');
     }
+    logInfo('[opus] record config: echoCancel=true, noiseSuppress=true');
     return recorder.startStream(RecordConfig(
       encoder: AudioEncoder.pcm16bits,
       sampleRate: sampleRate,
       numChannels: channels,
       autoGain: false,
-      echoCancel: false,
-      noiseSuppress: false,
+      echoCancel: true,
+      noiseSuppress: true,
     ));
   }
 

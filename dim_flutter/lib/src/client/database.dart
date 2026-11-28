@@ -191,16 +191,16 @@ class SharedDatabase with Logging
         index += 1;
         if (doc is Visa && doc.terminal != terminal) {
           // visa terminal not matched
-          logInfo('[$index/$total] skip visa not for: $entity/$terminal, ${doc.terminal}');
+          logDebug('[$index/$total] skip visa not for: $entity/$terminal, ${doc.terminal}');
         } else {
-          logInfo('[$index/$total]  got document for: $entity/$terminal, ${doc['terminal']}');
+          logDebug('[$index/$total]  got document for: $entity/$terminal, ${doc['terminal']}');
           array.add(doc);
         }
       }
-      logInfo('filter ${array.length}/$total document(s) for user: $entity/$terminal');
+      logDebug('filter ${array.length}/$total document(s) for user: $entity/$terminal');
       documents = array;
     } else {
-      logInfo('loaded $total document(s) for user: $entity');
+      logDebug('loaded $total document(s) for user: $entity');
     }
     return documents;
   }
@@ -424,15 +424,16 @@ Future<List<Pair<LoginCommand, ReliableMessage>>> getLoginCommandMessages(ID use
         index += 1;
         if (cmd.terminal != terminal) {
           // login terminal not matched
-          logInfo('[$index/$total]   skip login not for: $user/$terminal, $cmd');
+          logDebug('[$index/$total]   skip login not for: $user/$terminal, $cmd');
         } else {
-          logInfo('[$index/$total] got login record for: $user/$terminal, $cmd');
+          logDebug('[$index/$total] got login record for: $user/$terminal, $cmd');
           array.add(pair);
         }
       }
+      logDebug('filter ${array.length}/$total record(s) for user: $user/$terminal');
       records = array;
     } else {
-      logInfo('loaded $total login command(s) for user: $user');
+      logDebug('loaded $total login command(s) for user: $user');
     }
     return records;
   }

@@ -241,7 +241,7 @@ class MagpieClient with Logging implements MagpieDelegate {
         servers.add((host: InternetAddress(host.toString()), port: port));
       }
     }
-    logWarning('trying to connect bridges: $bridges');
+    logWarning('trying to connect magpie-bridges: $bridges');
     _manager?.connectBridges(servers);
   }
 
@@ -268,6 +268,16 @@ class MagpieClient with Logging implements MagpieDelegate {
   /// My own registration on every ready bridge: entries of my
   /// 'magpie-bridges' list for dial/accept signaling.
   List<BridgeEntry> get myBridges => _manager?.myBridges ?? const [];
+
+  /// How many bridge endpoints are configured (ready or not).
+  int get bridgeEndpointCount => _manager?.bridgeEndpointCount ?? 0;
+
+  /// Snapshot of the peer's candidate paths with their live link states
+  /// (the connecting UI renders this).
+  List<PipeStatus> pipelineStatus(ID did) => _manager?.status(did) ?? const [];
+
+  /// Whether at least one pipe to the peer is ready right now.
+  bool isReady(ID did) => _manager?.fastestPipe(did) != null;
 
   /// The NAT mappings my bridges observed: entries of my 'magpie-sockets'
   /// list for dial/accept signaling (deduped, all-cone NAT shares one).

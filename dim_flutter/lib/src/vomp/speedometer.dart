@@ -28,6 +28,7 @@
  * SOFTWARE.
  * ==============================================================================
  */
+import 'package:lnc/log.dart';
 import 'package:magpipe/magpipe.dart';
 
 import 'pipeline.dart';
@@ -44,7 +45,7 @@ import 'pipeline.dart';
 /// bridge.dart), so a PONG with a valid echoed 'start_time' is always
 /// the answer to one of ours - no in-flight bookkeeping is needed, and
 /// duplicates can never cross over.
-class PipeSpeedometer with PayloadMixIn {
+class PipeSpeedometer with PayloadMixIn, Logging {
   PipeSpeedometer({required MagHub hub}) : _hub = hub;
 
   final MagHub _hub;
@@ -59,11 +60,14 @@ class PipeSpeedometer with PayloadMixIn {
   /// Send a PING probe per ready pipe of the peer: the receiving pipe
   /// answers PONG with the payload echoed, which yields the sample.
   void probePeer(PeerPipelines peer) {
+    var ready = 0, total = 0;
     for (var remote in peer.sockets.keys) {
+      total += 1;
       final link = _hub.getDirectLink(remote);
       if (link == null || !link.ready) {
         continue;
       }
+      ready += 1;
       final pipe = link.getPipe(0);
       if (pipe == null) {
         continue;
@@ -71,17 +75,35 @@ class PipeSpeedometer with PayloadMixIn {
       _probe(pipe);
     }
     for (var remote in peer.bridges.keys) {
+      total += 1;
       final entry = peer.bridges[remote]!;
       final link = _hub.getBridgeLink(remote);
       if (link == null || !link.ready || link.bid == 0) {
         continue;
       }
+      ready += 1;
       final pipe = link.getPipe(entry.bid);
       if (pipe == null) {
         continue; // permit not granted yet
       }
       _probe(pipe);
     }
+    if (ready < total) {
+      _logStuck('$ready/$total paths ready');
+    }
+  }
+
+  // rate-limited: a path that stays un-ready through several probes is
+  // exactly what a stuck 'Connecting' is made of - make it visible
+  static DateTime? _lastStuckLog;
+
+  void _logStuck(String msg) {
+    final now = DateTime.now();
+    if (_lastStuckLog != null && now.difference(_lastStuckLog!) < const Duration(seconds: 5)) {
+      return;
+    }
+    _lastStuckLog = now;
+    logWarning('[magpie] $msg');
   }
 
   /// Send a PING probe carrying the 'start_time' field: the receiving
@@ -240,6 +262,11 @@ class PipeSpeedometer with PayloadMixIn {
   void penalizeBridge(SocketAddress remote, int bid) {
     _rtt[_bridgeKey(remote, bid)] = rttCapMs;
   }
+
+  /// The latest rtt sample of one pipe, in milliseconds (null = not
+  /// measured yet).
+  double? rttOf({required bool bridge, required SocketAddress remote, required int bid}) =>
+      _rtt[bridge ? _bridgeKey(remote, bid) : _directKey(remote)];
 
   //
   //   Internals
