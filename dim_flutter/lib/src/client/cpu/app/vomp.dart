@@ -5,6 +5,7 @@ import 'package:dim_client/ok.dart';
 
 import '../../../common/protocol/vomp.dart';
 import '../../../common/constants.dart';
+import '../../../common/terminal.dart';
 import '../../../models/amanuensis.dart';
 
 class VompHandler extends BaseCustomizedContentHandler {
@@ -17,10 +18,13 @@ class VompHandler extends BaseCustomizedContentHandler {
       assert(false, 'vomp command error: ${content.action}, $content, sender: ${rMsg.sender}');
       return await super.handleAction(content, rMsg, messenger);
     }
-    // post notification
+    // post notification: 'sender' is the DRESSED sender ID
+    // ("name@address/terminal" - the station stamps the sending device's
+    // terminal in the 'from' field), so the receiver knows which device
+    // the signaling came from
     var nc = NotificationCenter();
     nc.postNotification(NotificationNames.kVompCommandArrived, this, {
-      'sender': rMsg.sender,
+      'sender': rMsg.sendFrom,
       'action': vomp.action,
       'meeting': vomp.meeting,
       'content': vomp,

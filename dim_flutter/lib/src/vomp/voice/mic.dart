@@ -120,6 +120,15 @@ class MicRecorder with Logging {
     await _pluginRecorder?.stop();
   }
 
+  /// Re-acquire the capture stream: an audio-route switch (a BT headset
+  /// taken off/put on) can kill the running capture silently - stop and
+  /// start it again to bind the new route. Idempotent; false when the
+  /// restart failed.
+  Future<bool> restart() async {
+    await stop();
+    return await start();
+  }
+
   /// default source: the `record` plugin in pcm16 stream mode, DSP off
   Future<Stream<Uint8List>> _recordPlugin(int sampleRate, int channels) async {
     final recorder = _pluginRecorder ??= AudioRecorder();

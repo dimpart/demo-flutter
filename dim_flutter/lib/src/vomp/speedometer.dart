@@ -165,14 +165,20 @@ class PipeSpeedometer with PayloadMixIn, Logging {
       return null;
     }
     list.sort((a, b) {
-      if (a.bridge != b.bridge) {
-        return a.bridge ? 1 : -1;
-      }
+      // unmeasured pipes go bottom (rtt.md section 4): a fresh direct
+      // with no sample must not starve a proven bridge pipe - VoMP
+      // frames are fire-and-forget, a black-holed star would eat them
       final x = a.rtt, y = b.rtt;
-      if (x == null && y == null) return 0;
-      if (x == null) return 1;
-      if (y == null) return -1;
-      return x.compareTo(y);
+      if (x == null || y == null) {
+        if (x != null) return -1;   // a measured, b unmeasured: a first
+        if (y != null) return 1;    // b measured, a unmeasured: b first
+        if (a.bridge != b.bridge) return a.bridge ? 1 : -1;
+        return 0;                   // both unmeasured: direct first
+      }
+      if (a.bridge != b.bridge) {
+        return a.bridge ? 1 : -1;   // direct first among the measured
+      }
+      return x.compareTo(y);        // same kind: the faster wins
     });
     return list.first.pipe;
   }

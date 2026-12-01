@@ -65,6 +65,18 @@ class PipeManager with PayloadMixIn, Logging {
   /// min interval between two send-failure fallback rounds per receiver
   static const int fallbackInterval = 10; // seconds
 
+  /// A bridge link not ready for longer than this (last SYN older than
+  /// the hub's retry budget: handshakeRetryLimit(5) x handshakeInterval
+  /// (3s)) has exhausted its budget and will stay quiet forever -
+  /// [_reviveBridges] re-dials it past this point.
+  static const int bridgeReviveInterval = 15; // seconds
+
+  /// A bridge link silent longer than this at app foreground resume is
+  /// likely dead (the NAT mapping expired while backgrounded) -
+  /// [resumeBridges] re-dials it instead of waiting for the 60s
+  /// session-stale detection.
+  static const int resumeStaleAfter = 5; // seconds
+
   /// Fired when the first probe PONG of a peer arrives after none was
   /// ready: the data-plane 'connected' transition.
   void Function(ID did)? onPipelinesReady;
@@ -89,6 +101,9 @@ class PipeManager with PayloadMixIn, Logging {
   final Map<SocketAddress, int> _directProbes = {};
   final Map<SocketAddress, DateTime?> _lastProbe = {};
 
+  /// bridge link reviving (rate limited)
+  final Map<SocketAddress, DateTime> _lastBridgeRevive = {};
+
   /// last send-failure fallback round per receiver
   final Map<ID, DateTime> _fallbacks = {};
 
@@ -102,6 +117,12 @@ class PipeManager with PayloadMixIn, Logging {
       _peers[did] = peer;
     }
     for (var entry in bridges) {
+      // a changed bid at the same endpoint (peer re-handshaked) leaves
+      // the old sample key stale: drop it, or it leaks forever
+      final old = peer.bridges[entry.endpoint];
+      if (old != null && old.bid != entry.bid) {
+        _speedo.dropBridge(entry.endpoint, old.bid);
+      }
       if (peer.mergeBridge(entry)) {
         _owners(_bridgeOwners, entry.endpoint).add(did);
         _connectBridge(entry.endpoint);
@@ -112,6 +133,10 @@ class PipeManager with PayloadMixIn, Logging {
         _owners(_directOwners, entry.endpoint).add(did);
         _connectDirect(entry.endpoint);
       }
+      // fresh signaling re-arms the re-probe budget: the peer just
+      // proved this endpoint is still in use, a dead direct link must
+      // not stay dead forever past its re-probe cap
+      _directProbes[entry.endpoint] = 0;
     }
   }
 
@@ -171,6 +196,34 @@ class PipeManager with PayloadMixIn, Logging {
     }
   }
 
+  /// App foreground resume: the NAT mappings may have expired and the
+  /// server records aged out while backgrounded - the media path is
+  /// unknown until a fresh packet proves it alive. Re-dial every bridge
+  /// that has been silent (fresh links, fresh budget, permits
+  /// re-asserted on the completion edge) instead of gambling that the
+  /// old sessions are still valid.
+  void resumeBridges() {
+    final now = DateTime.now();
+    for (var remote in _bridgeStates.keys) {
+      final link = _hub.getBridgeLink(remote);
+      if (link == null) {
+        _connectBridge(remote); // dropped earlier: dial a fresh link
+        continue;
+      }
+      // alive: ready AND a downlink packet arrived within the threshold
+      final last = link.lastTimeReceived;
+      final alive = link.ready &&
+          last != null &&
+          now.difference(last).inSeconds < resumeStaleAfter;
+      if (alive) {
+        continue;
+      }
+      logInfo('[magpie] resume: re-dialing bridge: $remote');
+      _hub.disconnect(remote); // drop the possibly-dead link
+      _connectBridge(remote);  // fresh link: fresh budget + permits edge
+    }
+  }
+
   /// Drop every registration (the shared socket stays owned by the hub).
   void close() {
     _peers.clear();
@@ -213,18 +266,22 @@ class PipeManager with PayloadMixIn, Logging {
       if (owners != null) {
         owners.remove(did);
         if (owners.isNotEmpty) {
-          continue;
+          continue; // another did still lives on this endpoint
         }
         _bridgeOwners.remove(remote);
       }
       final bid = entry.value.bid;
-      _hub.getBridgeLink(remote)?.deny([bid]); // 'DENY' + drop local pipe
-      // the server-side permit is revoked with the DENY: the per-bridge
-      // bookkeeping must forget it, or the next call's '_reaccept' sees
-      // an unchanged bid set and never re-issues the ACPT
-      final state = _bridgeStates[remote];
-      if (state != null) {
-        state.accepted = null;
+      final link = _hub.getBridgeLink(remote);
+      if (link != null) {
+        // last peer on this bridge: the expected state is 'no permits
+        // at all', so wipe the whole table ('DENY *') - this also
+        // removes residue from earlier calls whose DENY was lost on
+        // the wire (the local pipes are dropped along)
+        link.deny(const [1, 2, 3]);
+        final state = _bridgeStates[remote];
+        if (state != null) {
+          state.accepted = null;
+        }
       }
       _speedo.dropBridge(remote, bid);
     }
@@ -287,12 +344,19 @@ class PipeManager with PayloadMixIn, Logging {
 
   /// The NAT mappings my bridges observed: entries of my 'magpie-sockets'
   /// list for dial/accept signaling (deduped, all-cone NAT shares one).
+  /// Only committed sessions count (bid != 0): after a reconnect the
+  /// link keeps the previous session's 'observedAddress' until the new
+  /// SYN_ACK arrives - advertising that stale mapping as a direct
+  /// candidate only produces a path that can never answer the probes.
   List<SocketEntry> get mySockets {
     final seen = <String>{};
     final list = <SocketEntry>[];
     for (var remote in _bridgeStates.keys) {
       final link = _hub.getBridgeLink(remote);
-      final observed = link?.observedAddress;
+      if (link == null || link.bid == 0) {
+        continue;
+      }
+      final observed = link.observedAddress;
       if (observed == null) {
         continue;
       }
@@ -324,6 +388,18 @@ class PipeManager with PayloadMixIn, Logging {
       _fallback(receiver, peer);
     }
     return pipe;
+  }
+
+  /// The fastest pipe of the peer without the fallback side effect:
+  /// for read-only polling (the UI status display) - letting the data
+  /// plane's own path selection drive the fallback rounds, not the
+  /// view refreshes.
+  MagPipe? peekFastestPipe(ID receiver) {
+    final peer = _peers[receiver];
+    if (peer == null) {
+      return null;
+    }
+    return _speedo.fastestPipe(peer);
   }
 
   /// Send-failure fallback: the receiver has registered endpoints yet
@@ -474,29 +550,101 @@ class PipeManager with PayloadMixIn, Logging {
       _trimSockets(entry.key, entry.value, now);
     }
     _reviveDirects(now);
+    _reviveBridges(now);
+  }
+
+  /// Revive bridge links past their handshake budget: the hub's
+  /// reconnect() goes quiet after Config.handshakeRetryLimit SYNs
+  /// (~15s at the 3s cadence) and nothing dials the link afterwards -
+  /// a network outage longer than that (elevator, network switch, a
+  /// background stretch with the timers still running) would leave the
+  /// bridge offline forever. Drop the quiet link and dial a fresh one
+  /// (a fresh link re-grants the budget), rate-limited (vomp/client.md
+  /// section 3.4).
+  void _reviveBridges(DateTime now) {
+    for (var remote in _bridgeStates.keys) {
+      final link = _hub.getBridgeLink(remote);
+      if (link == null) {
+        _connectBridge(remote); // dropped earlier: dial a fresh link
+        continue;
+      }
+      if (link.ready) {
+        continue;
+      }
+      if (!link.closed && !link.needsReconnect(now)) {
+        continue; // handshake still within its retry cadence
+      }
+      // native retries refresh lastTimeSent while the budget lasts;
+      // once it freezes past the budget, only a fresh dial helps
+      final lastSent = link.lastTimeSent;
+      if (lastSent != null &&
+          now.difference(lastSent).inSeconds < bridgeReviveInterval) {
+        continue;
+      }
+      final last = _lastBridgeRevive[remote];
+      if (last != null &&
+          now.difference(last).inSeconds < reprobeInterval) {
+        continue;
+      }
+      _lastBridgeRevive[remote] = now;
+      logWarning('[magpie] reviving bridge link: $remote');
+      _hub.disconnect(remote); // drop the quiet link, free the budget
+      _connectBridge(remote);  // ... and dial a fresh one
+    }
   }
 
   void _reaccept(DateTime now) {
     for (var remote in _bridgeStates.keys) {
+      final state = _bridgeStates[remote]!;
       final link = _hub.getBridgeLink(remote);
       if (link == null || !link.ready || link.bid == 0) {
+        state.ready = false;
         continue;
       }
-      final state = _bridgeStates[remote]!;
       if (link.needsReconnect(now)) {
         state.accepted = null; // permits died with the old session
+        state.ready = false;
         continue;
       }
+      if (state.bid != link.bid) {
+        // fresh session: a fast handshake completes between two ticks,
+        // so the needsReconnect check above misses it - the server-side
+        // permits died with the old record either way, re-issue
+        state.accepted = null;
+        state.bid = link.bid;
+      }
+      // handshake completion edge: wipe my permit table server-side
+      // ('DENY *', atomic clear per docs/protocol.md section 6.2) so
+      // residue from a crashed call or a lost DENY cannot accumulate -
+      // the current set is re-asserted right below in the same pass;
+      // the peer's own grant keeps the media path alive in between
+      // (forwarding matches either allowlist). Only my own record is
+      // touched: permits are per-device (one record per socket), the
+      // same DIMP user's other devices own separate records.
+      if (!state.ready) {
+        link.deny(const [1, 2, 3]);
+        state.accepted = null;
+      }
+      state.ready = true;
       final bids = _bidsOnBridge(remote);
-      if (bids.isEmpty) {
-        continue;
-      }
       final accepted = state.accepted;
       if (accepted != null && _sameBids(accepted, bids)) {
         continue;
       }
-      link.accept(bids.toList());
+      // revoke the permits that fell out of the set (peer re-handshaked
+      // into a new bid, entries trimmed): the server-side slots must be
+      // freed, or an accumulating table blocks new calls
+      if (accepted != null) {
+        final stale = accepted.where((bid) => !bids.contains(bid)).toList();
+        if (stale.isNotEmpty) {
+          link.deny(stale);
+        }
+      }
       state.accepted = bids;
+      if (bids.isEmpty) {
+        continue; // nothing left to accept on this bridge
+      }
+      link.accept(bids.toList());
     }
   }
 
@@ -618,7 +766,12 @@ class PipeStatus {
 }
 
 /// Per bridge endpoint bookkeeping: the bid set permitted in the current
-/// session (null = never accepted since the last handshake).
+/// session (null = never accepted since the last handshake), the bid
+/// it was issued for (a fresh session invalidates the server-side
+/// permits even when the bid set is unchanged), and the last known
+/// link readiness (the false -> true edge = handshake just completed).
 class _BridgeState {
   Set<int>? accepted;
+  int? bid;
+  bool ready = false;
 }

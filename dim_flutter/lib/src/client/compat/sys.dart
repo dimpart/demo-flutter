@@ -127,24 +127,3 @@ class _AssetLoader implements AssetLoader {
   }
 
 }
-
-
-extension SyncMessageExtension on Message {
-
-  String? get syncTerminal {
-    String? fromWhere = getString('from');
-    if (fromWhere == null) {
-      return null;
-    }
-    int pos = fromWhere.indexOf('/');
-    if (pos < 0) {
-      return null;
-    }
-    String terminal = fromWhere.substring(pos + 1);
-    if (terminal == SysEnv().terminal) {
-      return null;
-    }
-    return terminal;
-  }
-
-}

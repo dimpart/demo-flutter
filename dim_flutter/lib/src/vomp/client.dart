@@ -277,7 +277,7 @@ class MagpieClient with Logging implements MagpieDelegate {
   List<PipeStatus> pipelineStatus(ID did) => _manager?.status(did) ?? const [];
 
   /// Whether at least one pipe to the peer is ready right now.
-  bool isReady(ID did) => _manager?.fastestPipe(did) != null;
+  bool isReady(ID did) => _manager?.peekFastestPipe(did) != null;
 
   /// The NAT mappings my bridges observed: entries of my 'magpie-sockets'
   /// list for dial/accept signaling (deduped, all-cone NAT shares one).
@@ -288,7 +288,7 @@ class MagpieClient with Logging implements MagpieDelegate {
   /// ready. The path may change mid-call (fallback re-ranking), so poll
   /// it for display instead of caching.
   bool? isDirect(ID receiver) {
-    final pipe = _manager?.fastestPipe(receiver);
+    final pipe = _manager?.peekFastestPipe(receiver);
     if (pipe == null) {
       return null;
     }
@@ -367,6 +367,16 @@ class MagpieClient with Logging implements MagpieDelegate {
   //
   //  Driving
   //
+
+  /// App foreground resume: the NAT mappings may have expired and the
+  /// server records aged out while backgrounded - re-dial every bridge
+  /// that has gone silent (fresh links, fresh budget, permits
+  /// re-asserted on the completion edge) instead of gambling that the
+  /// old sessions are still valid.
+  void resume() {
+    _manager?.resumeBridges();
+    keepAlive();
+  }
 
   /// Run the links: the internal ticker calls me every [tickInterval] -
   /// the speed probes, heartbeats, permit re-issue and direct re-dials
