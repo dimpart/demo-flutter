@@ -6,7 +6,6 @@ import 'package:dim_client/cpu.dart';
 import '../../common/protocol/app.dart';
 import '../../common/protocol/search.dart';
 import '../../common/protocol/vomp.dart';
-import '../../models/amanuensis.dart';
 import '../../ui/translation.dart';
 import '../cpu/app/translate.dart';
 import '../cpu/app/vomp.dart';
@@ -90,28 +89,12 @@ class _CompatExtensionLoader extends ClientExtensionLoader {
     super.registerCustomizedHandlers();
 
     var filter = sharedMessageExtensions.customizedFilter as AppCustomizedFilter;
-    // 'chat.dim.messenger:chat_history'
-    filter.setContentHandler(
-      app: SyncChatContent.APP,
-      mod: SyncChatContent.MOD,
-      handler: _ChatHistoryHandler(),
-    );
     // 'chat.dim.telecon:vomp'
     filter.setContentHandler(
       app: VompContent.APP,
       mod: VompContent.MOD,
       handler: VompHandler(),
     );
-  }
-
-}
-
-class _ChatHistoryHandler extends ChatHistoryHandler {
-
-  @override
-  Future<bool> saveInstantMessage(InstantMessage iMsg) async {
-    Amanuensis clerk = Amanuensis();
-    return await clerk.saveInstantMessage(iMsg);
   }
 
 }

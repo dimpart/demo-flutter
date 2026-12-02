@@ -1,5 +1,6 @@
 
 export 'client/compat/browser.dart';
+export 'client/compat/capability.dart';
 export 'client/compat/device.dart';
 export 'client/compat/loader.dart';
 export 'client/compat/visa.dart';

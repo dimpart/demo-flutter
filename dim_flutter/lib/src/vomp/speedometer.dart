@@ -54,11 +54,21 @@ class PipeSpeedometer with PayloadMixIn, Logging {
   static const double rttCapMs = 3000.0;
   static const double rttAlpha = 0.25;
 
+  /// minimum interval between two probes of the same pipe (the tick may
+  /// run faster than this - the probes are paced separately)
+  static const probeInterval = Duration(seconds: 5);
+
   /// sliding-average rtt samples, keyed by the pipe's addressing
   final Map<String, double> _rtt = {};
 
+  /// last probe time per rtt key (the probes are rate limited - the
+  /// tick may run faster than the probe interval)
+  final Map<String, DateTime> _probedAt = {};
+
   /// Send a PING probe per ready pipe of the peer: the receiving pipe
   /// answers PONG with the payload echoed, which yields the sample.
+  /// The probes are rate limited (one per pipe per [probeInterval]) -
+  /// the tick may run faster than that.
   void probePeer(PeerPipelines peer) {
     var ready = 0, total = 0;
     for (var remote in peer.sockets.keys) {
@@ -72,7 +82,7 @@ class PipeSpeedometer with PayloadMixIn, Logging {
       if (pipe == null) {
         continue;
       }
-      _probe(pipe);
+      _probe(pipe, _directKey(remote));
     }
     for (var remote in peer.bridges.keys) {
       total += 1;
@@ -86,7 +96,7 @@ class PipeSpeedometer with PayloadMixIn, Logging {
       if (pipe == null) {
         continue; // permit not granted yet
       }
-      _probe(pipe);
+      _probe(pipe, _bridgeKey(remote, entry.bid));
     }
     if (ready < total) {
       _logStuck('$ready/$total paths ready');
@@ -108,8 +118,16 @@ class PipeSpeedometer with PayloadMixIn, Logging {
 
   /// Send a PING probe carrying the 'start_time' field: the receiving
   /// pipe answers PONG with the payload echoed, which yields the sample.
-  void _probe(MagPipe pipe) {
-    final seconds = DateTime.now().millisecondsSinceEpoch / 1000.0;
+  /// Rate limited: one probe per pipe per [probeInterval] - the tick may
+  /// run faster than that, the extra ticks only check the clock.
+  void _probe(MagPipe pipe, String key) {
+    final now = DateTime.now();
+    final last = _probedAt[key];
+    if (last != null && now.difference(last) < probeInterval) {
+      return;
+    }
+    _probedAt[key] = now;
+    final seconds = now.millisecondsSinceEpoch / 1000.0;
     final encoded = encodePayload({
       'time': seconds,
       'start_time': seconds,
@@ -164,22 +182,10 @@ class PipeSpeedometer with PayloadMixIn, Logging {
     if (list.isEmpty) {
       return null;
     }
-    list.sort((a, b) {
-      // unmeasured pipes go bottom (rtt.md section 4): a fresh direct
-      // with no sample must not starve a proven bridge pipe - VoMP
-      // frames are fire-and-forget, a black-holed star would eat them
-      final x = a.rtt, y = b.rtt;
-      if (x == null || y == null) {
-        if (x != null) return -1;   // a measured, b unmeasured: a first
-        if (y != null) return 1;    // b measured, a unmeasured: b first
-        if (a.bridge != b.bridge) return a.bridge ? 1 : -1;
-        return 0;                   // both unmeasured: direct first
-      }
-      if (a.bridge != b.bridge) {
-        return a.bridge ? 1 : -1;   // direct first among the measured
-      }
-      return x.compareTo(y);        // same kind: the faster wins
-    });
+    // rank by the measured rtt (rtt.md section 4): bridges carry a 20%
+    // handicap, so a direct of comparable quality wins (saves relay
+    // bandwidth); unmeasured pipes go bottom
+    list.sort((a, b) => a.sortKey.compareTo(b.sortKey));
     return list.first.pipe;
   }
 
@@ -256,11 +262,17 @@ class PipeSpeedometer with PayloadMixIn, Logging {
   //
 
   /// Forget the sample of one direct pipe (teardown/eviction).
-  void dropDirect(SocketAddress remote) => _rtt.remove(_directKey(remote));
+  void dropDirect(SocketAddress remote) {
+    _rtt.remove(_directKey(remote));
+    _probedAt.remove(_directKey(remote));
+  }
 
   /// Forget the sample of one bridge pipe (teardown/eviction).
-  void dropBridge(SocketAddress remote, int bid) =>
-      _rtt.remove(_bridgeKey(remote, bid));
+  void dropBridge(SocketAddress remote, int bid) {
+    final key = _bridgeKey(remote, bid);
+    _rtt.remove(key);
+    _probedAt.remove(key);
+  }
 
   /// Sample the bridge pipe's rtt at the cap: the bridge reported a
   /// forward failure for that bid (peer offline / stale bid) - the
@@ -298,5 +310,16 @@ class _Candidate {
 
   /// sliding-average rtt in ms, null = no sample yet
   final double? rtt;
+
+  /// The ranking key: the measured rtt with a 20% handicap on bridges
+  /// (a direct of comparable quality wins - saves relay bandwidth);
+  /// unmeasured pipes sort last.
+  double get sortKey {
+    final value = rtt;
+    if (value == null) {
+      return double.infinity;
+    }
+    return bridge ? value * 1.2 : value;
+  }
 
 }

@@ -6,6 +6,8 @@ import '../../common/platform.dart';
 import '../../ui/language.dart';
 import '../shared.dart';
 
+import 'capability.dart';
+
 
 extension SysEnvExtension on Visa {
 
@@ -21,6 +23,7 @@ extension SysEnvExtension on Visa {
     // update system environment
     visa.setProperty('app', _getAppInfo(visa));
     visa.setProperty('sys', _getDeviceInfo(visa));
+    visa.setProperty('caps', _getCapabilities(visa));
     // reset visa terminal
     var terminal = visa['terminal'];
     visa['terminal'] = SysEnv().terminal;
@@ -78,4 +81,22 @@ Map _getDeviceInfo(Visa visa) {
   info['ver'] = client.systemVersion;
   info['os'] = DevicePlatform.operatingSystem;
   return info;
+}
+
+List _getCapabilities(Visa visa) {
+  List caps;
+  var array = visa.getProperty('caps');
+  if (array == null) {
+    caps = <String>[];
+  } else if (array is List) {
+    // capabilities already exist, update it
+    caps = array;
+  } else {
+    assert(array is String, 'invalid capabilities: $array');
+    caps = <String>[
+      array,
+    ];
+  }
+  Caps.telecon.declareIn(caps);
+  return caps;
 }

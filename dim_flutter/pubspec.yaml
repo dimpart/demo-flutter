@@ -95,7 +95,7 @@ dependencies:
   dimsdk: 2.5.2
   dimax: 2.5.2
   dimap: 2.5.2
-  dim_client: 1.7.1
+  dim_client: 1.7.2
 
   tvbox: 1.0.0
   magpipe: 1.0.0

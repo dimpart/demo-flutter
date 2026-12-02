@@ -124,8 +124,10 @@ class MagpieClient with Logging implements MagpieDelegate {
 
   MagpieClientDelegate? delegate;
 
-  /// tick period of the internal driver
-  static const Duration tickInterval = Duration(seconds: 10);
+  /// tick period of the internal driver: the probes are rate-limited
+  /// separately (speedometer, one per pipe per 5s), so a 1s tick only
+  /// makes the reconnect/revive/permit checks more responsive
+  static const Duration tickInterval = Duration(seconds: 1);
 
   MagHub? _hub;
   final Enigma _enigma = Enigma();
