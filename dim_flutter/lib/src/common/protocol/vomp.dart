@@ -71,11 +71,37 @@ class VompContent extends AppCustomizedContent {
   static const String ACT_BYE    = 'bye';
   static const String ACT_BUSY   = 'busy';
   static const String ACT_UPDATE = 'update';
+  static const String ACT_FAILED = 'failed';
 
   static const Set<String> ACT_ALL = {
     ACT_DIAL, ACT_ACCEPT, ACT_START, ACT_REJECT, ACT_CANCEL,
-    ACT_BYE, ACT_BUSY, ACT_UPDATE,
+    ACT_BYE, ACT_BUSY, ACT_UPDATE, ACT_FAILED,
   };
+
+  /// Call end reasons (vomp/signaling.md section 9): the 'failed' act
+  /// carries one of these on the wire, the terminal records store them
+  /// as the keys translated by the language packs (intl_*.dart).
+  static const String REASON_NO_ANSWER      = 'no-answer';
+  static const String REASON_CONNECT_FAILED = 'connect-failed';
+  static const String REASON_CONNECT_LOST   = 'connect-lost';
+  static const String REASON_MISSED_CALL    = 'missed-call';
+  static const String REASON_BUSY           = 'busy';
+  static const String REASON_CALL_REJECTED  = 'call-rejected';
+  static const String REASON_CALL_CANCELLED = 'call-cancelled';
+  static const String REASON_CALL_ENDED     = 'call-ended';
+
+  static const Set<String> REASON_ALL = {
+    REASON_NO_ANSWER, REASON_CONNECT_FAILED, REASON_CONNECT_LOST,
+    REASON_MISSED_CALL, REASON_BUSY,
+    REASON_CALL_REJECTED, REASON_CALL_CANCELLED, REASON_CALL_ENDED,
+  };
+
+  /// Record display templates: the keys must match the language packs
+  /// (each language renders its own punctuation).
+  static const String TEMPLATE_REJECTED_BY  = 'Call rejected by \${did}';
+  static const String TEMPLATE_CANCELLED_BY = 'Call cancelled by \${did}';
+  static const String TEMPLATE_BUSY         = '\${did} is busy now';
+  static const String TEMPLATE_CALL_ENDED   = 'Call ended (\${duration})';
 
   VompContent.create(String act, ID meeting)
       : super.from(app: APP, mod: MOD, act: act) {
@@ -170,6 +196,16 @@ class VompContent extends AppCustomizedContent {
     return content;
   }
 
+  /// 'failed' - machine-decided terminal broadcast (section 9): the
+  /// originating device could not deliver a user-action signaling
+  /// (no-answer / connect-failed / connect-lost), so every other device
+  /// of both accounts learns the outcome and keeps a terminal record.
+  factory VompContent.failed(ID meeting, {required String reason}) {
+    final content = VompContent.create(ACT_FAILED, meeting);
+    content['reason'] = reason;
+    return content;
+  }
+
   //
   //  Parsing
   //
@@ -252,5 +288,9 @@ class VompContent extends AppCustomizedContent {
 
   /// 'bye': the sender-measured talk seconds
   double? get duration => getDouble('duration');
+
+  /// 'failed': why the call ended without a user action
+  /// (no-answer / connect-failed / connect-lost, signaling.md section 9).
+  String? get reason => getString('reason');
 
 }

@@ -143,6 +143,10 @@ class MicRecorder with Logging {
       autoGain: false,
       echoCancel: true,
       noiseSuppress: true,
+      // the plugin's SCO management clears the communication route on the
+      // device churn the SCO activation itself causes (the capture then
+      // falls back to the phone mic): the call audio session owns the route
+      androidConfig: const AndroidRecordConfig(manageBluetooth: false),
     ));
   }
 

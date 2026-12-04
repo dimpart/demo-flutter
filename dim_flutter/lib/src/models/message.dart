@@ -1,8 +1,9 @@
 import 'package:get/get.dart';
 
 import 'package:dim_client/ok.dart';
-import 'package:dim_client/sdk.dart';
 import 'package:dim_client/common.dart';
+
+import '../common/protocol/vomp.dart';
 
 import 'chat.dart';
 import 'chat_group.dart';
@@ -74,6 +75,37 @@ abstract class MessageBuilder with Logging {
       }
     }
     return false;
+  }
+
+  String getCallRecordText(CallRecordContent content, ID sender) {
+    try {
+      // 1. from 'template' & 'replacements'
+      final template = content['template'];
+      final replacements = content['replacements'];
+      if (template is String && replacements is Map) {
+        return _getTempText(template.tr, replacements);
+      }
+      // 2. from 'text'
+      String? text = content['text'];
+      if (text != null) {
+        return text.tr;
+      }
+      // 3. from 'app', 'mod' & 'act'
+      final app = content.application;
+      final mod = content.getString('mod') ?? '';
+      final act = content.getString('act') ?? '';
+      text = '[Customized:app=@app,mod=@mod,act=@act]'.trParams({
+        'app': app,
+        'mod': mod,
+        'act': act,
+      });
+      // store message text
+      content['text'] = text;
+      return text;
+    } catch (e, st) {
+      logError('content error: $e, $content, $st');
+      return e.toString();
+    }
   }
 
   String getText(Content content, ID sender) {

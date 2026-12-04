@@ -77,6 +77,18 @@ class PipeManager with PayloadMixIn, Logging {
   /// session-stale detection.
   static const int resumeStaleAfter = 5; // seconds
 
+  /// consecutive "connection unconfirmed" FAILs before the bridge link
+  /// is re-handshaken (docs/client.md section 4.3)
+  static const int maxUnconfirmedFails = 3;
+
+  /// min interval between two FAIL-triggered re-handshakes per bridge
+  /// endpoint (the unsigned FAIL is forgeable - a flood must not drive
+  /// the re-handshake loop)
+  static const int reconnectInterval = 30; // seconds
+
+  /// min interval between two "ACK!" re-sends per bridge endpoint
+  static const int ackResendInterval = 1; // seconds
+
   /// Fired when the first probe PONG of a peer arrives after none was
   /// ready: the data-plane 'connected' transition.
   void Function(ID did)? onPipelinesReady;
@@ -103,6 +115,16 @@ class PipeManager with PayloadMixIn, Logging {
 
   /// bridge link reviving (rate limited)
   final Map<SocketAddress, DateTime> _lastBridgeRevive = {};
+
+  /// my last "ACK!" per bridge endpoint: the registration proof kept
+  /// for the idempotent re-send (docs/client.md section 4.3)
+  final Map<SocketAddress, Magpie> _lastAcks = {};
+
+  /// consecutive "connection unconfirmed" FAILs per bridge endpoint,
+  /// with the rate-limit stamps for the re-sends and re-handshakes
+  final Map<SocketAddress, int> _ackFails = {};
+  final Map<SocketAddress, DateTime> _lastAckResend = {};
+  final Map<SocketAddress, DateTime> _lastReconnect = {};
 
   /// last send-failure fallback round per receiver
   final Map<ID, DateTime> _fallbacks = {};
@@ -308,6 +330,21 @@ class PipeManager with PayloadMixIn, Logging {
   /// means the handshakes are on their way back (e.g. after background).
   int get bridgeEndpointCount => _bridgeStates.length;
 
+  /// Snapshot of my own bridge endpoints with their live link states
+  /// (one entry per configured server, ready or still handshaking) -
+  /// the waiting UI renders this so the user sees the bridge readiness
+  /// while dialing/ringing, independent of any call. No rtt here: the
+  /// speedometer probes peer paths only, not my own registrations.
+  List<PipeStatus> myBridgeStatus() {
+    final list = <PipeStatus>[];
+    for (var remote in _bridgeStates.keys) {
+      final link = _hub.getBridgeLink(remote);
+      final ready = link != null && link.ready && link.bid != 0;
+      list.add(PipeStatus(bridge: true, remote: remote, ready: ready));
+    }
+    return list;
+  }
+
   /// Snapshot of the peer's candidate paths with their live link states
   /// (one entry per registered bridge/direct endpoint) - the connecting
   /// UI renders this so the user sees which lines are being tried.
@@ -459,6 +496,11 @@ class PipeManager with PayloadMixIn, Logging {
   /// pipe it concerns (maglink.md #7: the upper layer decides). Either
   /// way the packet resolves back to its owner did(s).
   Set<ID>? onPacketReceived(Packet packet, MagLink link) {
+    // any downlink packet other than the "connection unconfirmed" FAIL
+    // proves the session - the re-send/re-handshake budget starts over
+    if (packet.command != Command.FAIL) {
+      _ackFails.remove(link.remoteAddress);
+    }
     final senders = _resolveOwners(link, packet);
     if (packet.command == Command.PONG) {
       if (!_speedo.onPongReceived(packet, link)) {
@@ -476,7 +518,7 @@ class PipeManager with PayloadMixIn, Logging {
         }
       }
     } else if (packet.command == Command.FAIL && link is BridgeLink) {
-      _onFail(packet, link.remoteAddress);
+      _onFail(packet, link);
     }
     return senders;
   }
@@ -495,14 +537,24 @@ class PipeManager with PayloadMixIn, Logging {
     logWarning('[magpie] $msg');
   }
 
-  /// Bridge 'FAIL' with 'src-target'/'sources' (maglink.md #7): the
-  /// server could not forward to those bids - peer offline, or a stale
-  /// bid after the peer's re-handshake. Sample the matching pipes at
-  /// the rtt cap, so the ranking drops them until a fresh PONG proves
-  /// the path again; recovery from the peer's side stays the DIMP
-  /// 'update' signaling's job (client.md section 8).
-  void _onFail(Magpie packet, SocketAddress remote) {
+  /// Bridge 'FAIL': the signed ones with 'src-target'/'sources'
+  /// (maglink.md #7) mean the server could not forward to those bids -
+  /// peer offline, or a stale bid after the peer's re-handshake; sample
+  /// the matching pipes at the rtt cap, so the ranking drops them until
+  /// a fresh PONG proves the path again (recovery from the peer's side
+  /// stays the DIMP 'update' signaling's job, client.md section 8).
+  /// The unsigned 'src-command'-only one is the "connection
+  /// unconfirmed" hint instead: the server holds no record for this
+  /// socket - run the recovery policy ([_onUnconfirmedFail]).
+  void _onFail(Magpie packet, BridgeLink link) {
+    final remote = link.remoteAddress;
     final info = decodePayload(packet.payload);
+    if (info['src-target'] == null && info['sources'] == null) {
+      if (info['src-command'] != null) {
+        _onUnconfirmedFail(link, DateTime.now());
+      }
+      return;
+    }
     final bids = <int>{};
     final target = info['src-target'];
     if (target is int) {
@@ -521,6 +573,57 @@ class PipeManager with PayloadMixIn, Logging {
       if (entry != null && bids.contains(entry.bid)) {
         _speedo.penalizeBridge(remote, entry.bid);
       }
+    }
+  }
+
+  /// The "connection unconfirmed" FAIL policy (docs/client.md §4.3):
+  /// re-send the kept "ACK!" first - idempotent, the token may still
+  /// verify and the lightweight heal keeps the bid (and with it every
+  /// peer's targeting) - and re-handshake when the resends stop
+  /// healing. Both actions are rate-limited: the unsigned FAIL is
+  /// forgeable, a flood must not drive the loop.
+  void _onUnconfirmedFail(BridgeLink link, DateTime now) {
+    final remote = link.remoteAddress;
+    final fails = (_ackFails[remote] ?? 0) + 1;
+    _ackFails[remote] = fails;
+    if (fails < maxUnconfirmedFails) {
+      final lastResend = _lastAckResend[remote];
+      if (lastResend != null &&
+          now.difference(lastResend).inSeconds < ackResendInterval) {
+        return;  // rate limited
+      }
+      _lastAckResend[remote] = now;
+      final ack = _lastAcks[remote];
+      if (ack != null) {
+        // byte-identical to the original handshake wave: pre-signed
+        // for the encrypted mode; plain-mode stays unsigned
+        link.sendPacket(ack, encryptedMode: false);
+      }
+      return;
+    }
+    final lastReconnect = _lastReconnect[remote];
+    if (lastReconnect != null &&
+        now.difference(lastReconnect).inSeconds < reconnectInterval) {
+      return;  // re-handshake already done recently: give it a chance
+    }
+    _lastReconnect[remote] = now;
+    _ackFails.remove(remote);
+    _lastAckResend.remove(remote);
+    _lastAcks.remove(remote);
+    logWarning('[magpie] unconfirmed x$fails - re-handshaking: $remote');
+    if (!link.reconnect(now)) {
+      // the lib's retry budget is exhausted: drop the quiet link and
+      // dial a fresh one (fresh budget, permits edge)
+      _hub.disconnect(remote);
+      _connectBridge(remote);
+    }
+  }
+
+  /// Keep my own "ACK!" per bridge link: the registration proof for
+  /// the idempotent re-send (docs/client.md §4.3).
+  void onAckSent(Magpie packet, MagLink link) {
+    if (packet.command == Command.ACK && link is BridgeLink) {
+      _lastAcks[link.remoteAddress] = packet;
     }
   }
 

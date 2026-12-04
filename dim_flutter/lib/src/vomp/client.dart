@@ -274,6 +274,10 @@ class MagpieClient with Logging implements MagpieDelegate {
   /// How many bridge endpoints are configured (ready or not).
   int get bridgeEndpointCount => _manager?.bridgeEndpointCount ?? 0;
 
+  /// Snapshot of my own bridge endpoints with their live link states
+  /// (the waiting UI renders this).
+  List<PipeStatus> myBridgeStatus() => _manager?.myBridgeStatus() ?? const [];
+
   /// Snapshot of the peer's candidate paths with their live link states
   /// (the connecting UI renders this).
   List<PipeStatus> pipelineStatus(ID did) => _manager?.status(did) ?? const [];
@@ -441,6 +445,7 @@ class MagpieClient with Logging implements MagpieDelegate {
   @override
   void onPacketSent(Magpie packet, MagPipe? pipe, MagLink link) {
     _upBytes += packet.pack().length;
+    _manager?.onAckSent(packet, link);  // keep the registration proof
   }
 
   @override
