@@ -223,9 +223,10 @@ abstract class DBLogger {
   static final DefaultLogger logger = DefaultLogger();
 
   static void output(String msg) {
-    if (Log.level != Log.RELEASE) {
+    assert(() {
       logger.output(msg, tag: kSqlTag, color: kSqlColor);
-    }
+      return true;
+    }());
   }
 
 }

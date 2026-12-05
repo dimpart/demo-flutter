@@ -136,6 +136,11 @@ class MagpieClient with Logging implements MagpieDelegate {
   Timer? _timer;
   Future<void>? _binding;
 
+  /// the union of every 'magpie-bridges' list pushed in (my config
+  /// bridges + the peers' announced ones, deduped by endpoint):
+  /// re-registered after a socket rebind
+  final Set<SocketAddress> _lastBridges = {};
+
   /// per did reliable-data serial number
   final Map<ID, int> _sn = {};
 
@@ -224,26 +229,35 @@ class MagpieClient with Logging implements MagpieDelegate {
   //  Pipelines
   //
 
-  /// Register on my own bridge servers (from the config file): dial
-  /// each of them so that myBridges / mySockets carry the port info for
-  /// the first dial. Idempotent per endpoint. Call after [bind].
-  void connectBridges(List bridges) {
+  /// Register on my own bridge servers (from the config file or the
+  /// peers' signaling): dial each of them so that myBridges / mySockets
+  /// carry the port info for the first dial. Idempotent per endpoint.
+  /// Call after [bind].
+  void connectBridges(Iterable bridges) {
     List<SocketAddress> servers = [];
+    SocketAddress s;
     for (var item in bridges) {
-      if (item is SocketAddress) {
-        servers.add(item);
-        continue;
-      } else if (item is! Map) {
+      if (item is Map) {
+        var host = item['host'];
+        var port = item['port'];
+        if (host == null || port == null) {
+          assert(false, 'magpie bridge error: $item');
+          continue;
+        }
+        s = (host: InternetAddress(host.toString()), port: port);
+      } else if (item is SocketAddress) {
+        s = item;
+      } else {
         assert(item == null, 'magpie bridge error: $item');
         continue;
       }
-      var host = item['host'];
-      var port = item['port'];
-      if (host != null && port != null) {
-        servers.add((host: InternetAddress(host.toString()), port: port));
-      }
+      servers.add(s);
+      // accumulate as a union (never replace): the config bridges and
+      // the peers' announced bridges pile up here, so a socket rebind
+      // (rebind()) re-registers on all of them
+      _lastBridges.add(s);
     }
-    logWarning('trying to connect magpie-bridges: $bridges');
+    logWarning('[magpie] trying to connect magpie-bridges: $bridges');
     _manager?.connectBridges(servers);
   }
 
@@ -374,14 +388,33 @@ class MagpieClient with Logging implements MagpieDelegate {
   //  Driving
   //
 
-  /// App foreground resume: the NAT mappings may have expired and the
-  /// server records aged out while backgrounded - re-dial every bridge
-  /// that has gone silent (fresh links, fresh budget, permits
-  /// re-asserted on the completion edge) instead of gambling that the
-  /// old sessions are still valid.
+  /// App foreground resume / dial-accept hook: if every bridge went
+  /// silent, the shared UDP socket is suspect (the network may have
+  /// changed while the process was frozen) - rebind it; otherwise just
+  /// re-dial the stale links.
   void resume() {
+    if (_allBridgesStale(PipeManager.resumeStaleAfter)) {
+      _rebind();
+      return;
+    }
     _manager?.resumeBridges();
     keepAlive();
+  }
+
+  /// Whether every bridge link has gone silent (no downlink for
+  /// [staleAfter] seconds): the shared UDP socket is suspect.
+  bool _allBridgesStale(int staleAfter) =>
+      _manager?.allBridgesStale(staleAfter) ?? false;
+
+  /// Re-create the shared UDP socket and re-register on my bridges:
+  /// re-dialing on the old socket never reaches the servers after the
+  /// network changed while the process was frozen.
+  Future<void> _rebind() async {
+    close();
+    await bind();
+    // re-register the union on the fresh manager: the old registrations
+    // died with the old socket
+    _manager?.connectBridges(_lastBridges);
   }
 
   /// Run the links: the internal ticker calls me every [tickInterval] -

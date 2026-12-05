@@ -89,11 +89,13 @@ class VompContent extends AppCustomizedContent {
   static const String REASON_CALL_REJECTED  = 'call-rejected';
   static const String REASON_CALL_CANCELLED = 'call-cancelled';
   static const String REASON_CALL_ENDED     = 'call-ended';
+  static const String REASON_NON_FRIEND     = 'non-friend-call';
 
   static const Set<String> REASON_ALL = {
     REASON_NO_ANSWER, REASON_CONNECT_FAILED, REASON_CONNECT_LOST,
     REASON_MISSED_CALL, REASON_BUSY,
     REASON_CALL_REJECTED, REASON_CALL_CANCELLED, REASON_CALL_ENDED,
+    REASON_NON_FRIEND,
   };
 
   /// Record display templates: the keys must match the language packs
@@ -102,6 +104,8 @@ class VompContent extends AppCustomizedContent {
   static const String TEMPLATE_CANCELLED_BY = 'Call cancelled by \${did}';
   static const String TEMPLATE_BUSY         = '\${did} is busy now';
   static const String TEMPLATE_CALL_ENDED   = 'Call ended (\${duration})';
+  static const String TEMPLATE_CONNECT_LOST = 'Connection lost (\${duration})';
+  static const String TEMPLATE_NON_FRIEND   = 'Call request from a non-friend was rejected by \${did}';
 
   VompContent.create(String act, ID meeting)
       : super.from(app: APP, mod: MOD, act: act) {
@@ -163,9 +167,16 @@ class VompContent extends AppCustomizedContent {
     return content;
   }
 
-  /// 'reject' - the callee declines the call (section 4).
-  factory VompContent.reject(ID meeting) =>
-      VompContent.create(ACT_REJECT, meeting);
+  /// 'reject' - the callee declines the call (section 4); an optional
+  /// 'reason' explains an automatic rejection (e.g. the caller is not a
+  /// friend, so the callee's devices reject at once).
+  factory VompContent.reject(ID meeting, {String? reason}) {
+    final content = VompContent.create(ACT_REJECT, meeting);
+    if (reason != null) {
+      content['reason'] = reason;
+    }
+    return content;
+  }
 
   /// 'cancel' - the caller aborts a still-ringing call (section 5).
   factory VompContent.cancel(ID meeting) =>
@@ -200,9 +211,14 @@ class VompContent extends AppCustomizedContent {
   /// originating device could not deliver a user-action signaling
   /// (no-answer / connect-failed / connect-lost), so every other device
   /// of both accounts learns the outcome and keeps a terminal record.
-  factory VompContent.failed(ID meeting, {required String reason}) {
+  /// An optional 'duration' (the talk seconds measured by the sending
+  /// device) keeps the lost-connection records in sync across devices.
+  factory VompContent.failed(ID meeting, {required String reason, double? duration}) {
     final content = VompContent.create(ACT_FAILED, meeting);
     content['reason'] = reason;
+    if (duration != null) {
+      content['duration'] = duration;
+    }
     return content;
   }
 

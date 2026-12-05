@@ -537,6 +537,41 @@ android {
       ),
 ```
 
+### flutter\_pcm\_sound
+
+* **file**: flutter\_pcm\_sound-3.3.3/android/src/main/java/com/lib/flutter\_pcm\_sound/FlutterPcmSoundPlugin.java
+* **line**: 114
+* **line**: 127
+
+```java
+    if (Build.VERSION.SDK_INT >= 23) { // Android 6 (Marshmallow) and above
+        mAudioTrack = new AudioTrack.Builder()
+            .setAudioAttributes(new AudioAttributes.Builder()
+                    //.setUsage(AudioAttributes.USAGE_MEDIA)
+                    //.setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build())
+            .setAudioFormat(new AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(sampleRate)
+                    .setChannelMask(channelConfig)
+                    .build())
+            .setBufferSizeInBytes(mMinBufferSize)
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .build();
+    } else {
+        mAudioTrack = new AudioTrack(
+            //AudioManager.STREAM_MUSIC,
+            AudioManager.STREAM_VOICE_CALL,
+            sampleRate,
+            channelConfig,
+            AudioFormat.ENCODING_PCM_16BIT,
+            mMinBufferSize,
+            AudioTrack.MODE_STREAM);
+    }
+```
+
 ### asn1lib
 
 * **file**: asn1lib-1.6.5/lib/src/asn1octetstring.dart

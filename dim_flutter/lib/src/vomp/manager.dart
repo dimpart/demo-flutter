@@ -211,7 +211,7 @@ class PipeManager with PayloadMixIn, Logging {
   /// Register on my own bridge servers: dial each of them (B=1) so that
   /// myBridges / mySockets carry my port info for the first dial.
   /// Idempotent per endpoint.
-  void connectBridges(List<SocketAddress> servers) {
+  void connectBridges(Iterable<SocketAddress> servers) {
     for (var remote in servers) {
       _bridgeStates.putIfAbsent(remote, _BridgeState.new);
       _hub.connectBridge(remote);
@@ -242,7 +242,7 @@ class PipeManager with PayloadMixIn, Logging {
       }
       logInfo('[magpie] resume: re-dialing bridge: $remote');
       _hub.disconnect(remote); // drop the possibly-dead link
-      _connectBridge(remote);  // fresh link: fresh budget + permits edge
+      _connectBridge(remote);  // fresh link: fresh budget, permits edge
     }
   }
 
@@ -504,11 +504,11 @@ class PipeManager with PayloadMixIn, Logging {
     final senders = _resolveOwners(link, packet);
     if (packet.command == Command.PONG) {
       if (!_speedo.onPongReceived(packet, link)) {
-        _logPong('ignored (no start_time): ${link.remoteAddress}');
+        _logPong('ignored (no start_time)', link);
       } else if (senders == null || senders.isEmpty) {
         // the probe round-trip worked, but the endpoint answers no
         // registered peer - the re-handshake likely changed the bid
-        _logPong('unresolved owner: ${link.remoteAddress}');
+        _logPong('unresolved owner', link);
       } else {
         for (var did in senders) {
           if (_connected.add(did)) {
@@ -525,16 +525,21 @@ class PipeManager with PayloadMixIn, Logging {
 
   // rate-limited PONG diagnostics: an unanswered or unresolved probe is
   // the reason a connecting call never leaves 'Connecting' - make it
-  // visible (the wire counters keep moving either way)
-  static DateTime? _lastPongLog;
+  // visible (the wire counters keep moving either way). Rate limited
+  // per bridge: the heartbeats fire in the same tick, so a shared
+  // limiter would let the fastest bridge mask every other bridge.
+  static final Map<String, DateTime> _lastPongLogs = {};
 
-  void _logPong(String msg) {
+  void _logPong(String msg, MagLink link) {
     final now = DateTime.now();
-    if (_lastPongLog != null && now.difference(_lastPongLog!) < const Duration(seconds: 5)) {
+    final address = link.remoteAddress;
+    final key = '${address.host.address}:${address.port}';
+    final last = _lastPongLogs[key];
+    if (last != null && now.difference(last) < const Duration(seconds: 5)) {
       return;
     }
-    _lastPongLog = now;
-    logWarning('[magpie] $msg');
+    _lastPongLogs[key] = now;
+    logWarning('[magpie] $msg: $address');
   }
 
   /// Bridge 'FAIL': the signed ones with 'src-target'/'sources'
@@ -617,6 +622,28 @@ class PipeManager with PayloadMixIn, Logging {
       _hub.disconnect(remote);
       _connectBridge(remote);
     }
+  }
+
+  /// Whether every bridge link has gone silent (no downlink for
+  /// [staleAfter] seconds): on app foreground resume this marks the
+  /// shared UDP socket as suspect - the network may have changed while
+  /// the process was frozen, and re-dialing on a dead socket never
+  /// reaches the servers.
+  bool allBridgesStale(int staleAfter) {
+    if (_bridgeStates.isEmpty) {
+      return false; // nothing registered: not the socket's fault
+    }
+    final now = DateTime.now();
+    for (var remote in _bridgeStates.keys) {
+      final link = _hub.getBridgeLink(remote);
+      final last = link?.lastTimeReceived;
+      final alive = link != null && link.ready &&
+          last != null && now.difference(last).inSeconds < staleAfter;
+      if (alive) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /// Keep my own "ACK!" per bridge link: the registration proof for
