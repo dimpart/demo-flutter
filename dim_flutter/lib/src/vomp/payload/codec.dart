@@ -35,6 +35,7 @@ import 'package:magpipe/magpipe.dart';
 
 import 'format.dart';
 import 'frame.dart';
+import 'waiting_room.dart';
 
 /// VoMP payload codec: Opus coding + AES-256-GCM encryption + payload
 /// assembly, between the audio ends (Recorder / Player) and the transport
@@ -88,8 +89,10 @@ class PayloadCodec {
   OpusGateway? _encoder;
   final Map<String, OpusGateway> _decoders = {};
 
-  /// last (timestamp, counter) accepted per senderId
-  final Map<int, (int, int)> _watermarks = {};
+  /// arrived-but-not-due packets park here sorted by counter (reorder
+  /// tolerance); the room also owns the replay check - everything below
+  /// its cursor is stale by definition
+  final WaitingRoom<Uint8List> _room = WaitingRoom(capacity: 4);
 
   /// called with a short reason string for every dropped inbound packet
   /// (protocol.md section 2.6: 'drop and record')
@@ -143,7 +146,7 @@ class PayloadCodec {
       decoder.destroy();
     }
     _decoders.clear();
-    _watermarks.clear();
+    _room.clear();
   }
 
   //
@@ -222,9 +225,50 @@ class PayloadCodec {
   //  Receiving: payload -> validate -> decrypt -> decode -> VoiceFrame
   //
 
+  /// The ordering front-end of the decode pipeline: the packet parks in
+  /// the waiting room at its nonce counter, and departs when its turn
+  /// comes up - either it is the next in line, or the room is full and
+  /// the gap in front is given up as lost (protocol.md section 2.6).
+  /// Returns null while waiting, or when the packet is stale/duplicate.
+  VoiceFrame? decodeFrame(Uint8List payload) {
+    // cheap ordering pre-checks: the nonce must be extractable, and my
+    // own reflections must not occupy a room slot
+    if (payload.length < 16) {
+      return _drop('too-short');
+    }
+    // TODO: Verify the payload first?
+    final view = ByteData.sublistView(payload);
+    if (view.getUint32(4, Endian.big) == _localId) {
+      return _drop('reflection');
+    }
+    if (!_room.park(view.getUint32(12, Endian.big), payload)) {
+      return _drop('replayed'); // stale or a duplicate slot
+    }
+    // depart when due (the counter matches the cursor), or when the room
+    // is full (the gap in front is given up as lost)
+    if (!_room.due && !_room.full) {
+      return null;
+    }
+    return _decodeFramePayload(_room.pop());
+  }
+
+  /// The drain valve: serves the room's in-order passengers one by one
+  /// when the player is hungry. Stops at the first gap - the missing
+  /// predecessors are still awaited (they may yet arrive).
+  VoiceFrame? dequeueFrame() {
+    while (_room.due) {
+      final frame = _decodeFramePayload(_room.pop());
+      if (frame != null) {
+        return frame;
+      }
+      // undecodable passenger: consumed, keep draining the room
+    }
+    return null;
+  }
+
   /// Validate (protocol.md section 2.6) -> decrypt -> decode -> the frame;
   /// null = the packet failed a check and was dropped.
-  VoiceFrame? decodeFrame(Uint8List payload) {
+  VoiceFrame? _decodeFramePayload(Uint8List payload) {
     // 1. length at least 32 bytes
     if (payload.length < PayloadFormat.minPayloadLength) {
       return _drop('too-short');
@@ -249,24 +293,12 @@ class PayloadCodec {
     if (category > 2) {
       return _drop('channels');
     }
-    // 3. nonce: senderId / timestamp / counter
+    // 3. nonce: senderId / timestamp
     final nonce = payload.sublist(4, 16);
     final view = ByteData.sublistView(nonce);
     final senderId = view.getUint32(0, Endian.big);
     final timestamp = view.getUint32(4, Endian.big);
-    final counter = view.getUint32(8, Endian.big);
-    // 4. reflection guard: the senderId must be the peer's
-    if (senderId == _localId) {
-      return _drop('reflection');
-    }
-    // 5. replay guard: (timestamp, counter) strictly increasing per sender
-    final last = _watermarks[senderId];
-    if (last != null) {
-      if (timestamp < last.$1 || (timestamp == last.$1 && counter <= last.$2)) {
-        return _drop('replay');
-      }
-    }
-    // 6. AES-256-GCM with the peer's direction key (AAD authenticated)
+    // 4. AES-256-GCM with the peer's direction key (AAD authenticated)
     final key = _keys[senderId];
     if (key == null) {
       return _drop('no-key');
@@ -279,7 +311,6 @@ class PayloadCodec {
     if (plaintext == null) {
       return _drop('tag');
     }
-    _watermarks[senderId] = (timestamp, counter);
     // mirror policy: mirror the peer's latest authenticated outbound codec
     _peerOpusReady = codec == PayloadFormat.codecOpus;
 

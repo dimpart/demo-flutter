@@ -192,12 +192,12 @@ void main() {
     expect(downgraded![1], PayloadFormat.codecPcm);
 
     // a future version that recovers Opus mid-call advertises 'O' again
-    // (authenticated KEEPALIVE) - the old app follows it back; the nonce is
-    // hand-crafted so its counter cannot collide with the old peer's
+    // (authenticated KEEPALIVE) - the old app follows it back; the nonce
+    // is hand-crafted to match the room's cursor (the next counter)
     final opusKeepalive = _craft(
       senderId: receiver,
       timestamp: DateTime.now().millisecondsSinceEpoch ~/ 1000 + 10,
-      counter: 9999,
+      counter: 2,
       plaintext: Uint8List(0),
       codec: PayloadFormat.codecOpus,
       key: _key(0x22),
@@ -279,7 +279,7 @@ void main() {
     expect(rx.decodeFrame(payload), isNull);
   });
 
-  test('replay guard: (timestamp, counter) must strictly increase',
+  test('waiting room: counter must strictly increase, duplicates drop',
       () async {
     final rx = _codec(localId: receiver);
     await rx.init();
@@ -292,27 +292,52 @@ void main() {
     // the exact same packet again => replay
     expect(rx.decodeFrame(first), isNull);
 
-    // a fresh packet with an older timestamp => stale, dropped
-    final stale = _craft(
-        senderId: initiator, timestamp: 4999, counter: 8, plaintext: pcm);
-    expect(rx.decodeFrame(stale), isNull);
+    // a fresh packet with the same counter => duplicate slot, dropped
+    final duplicate = _craft(
+        senderId: initiator, timestamp: 5001, counter: 7, plaintext: pcm);
+    expect(rx.decodeFrame(duplicate), isNull);
 
-    // same timestamp, smaller counter => dropped
-    final older = _craft(
-        senderId: initiator, timestamp: 5000, counter: 7, plaintext: pcm);
-    final newer = _craft(
-        senderId: initiator, timestamp: 5000, counter: 8, plaintext: pcm);
-    expect(rx.decodeFrame(newer), isNotNull);
-    expect(rx.decodeFrame(older), isNull);
-
-    // the next second with a higher counter goes through
+    // the next counter goes through, and becomes the new floor
     final next = _craft(
-        senderId: initiator, timestamp: 5001, counter: 9, plaintext: pcm);
+        senderId: initiator, timestamp: 5001, counter: 8, plaintext: pcm);
     expect(rx.decodeFrame(next), isNotNull);
-    // ...but its counter is now a floor
     final regress = _craft(
-        senderId: initiator, timestamp: 5001, counter: 9, plaintext: pcm);
+        senderId: initiator, timestamp: 5001, counter: 8, plaintext: pcm);
     expect(rx.decodeFrame(regress), isNull);
+  });
+
+  test('waiting room: out-of-order frames depart once the gap fills',
+      () async {
+    final rx = _codec(localId: receiver);
+    await rx.init();
+    final pcm = _pcm(16000, 1);
+
+    // the first frame anchors the stream (counter 1)
+    expect(rx.decodeFrame(_craft(
+        senderId: initiator, timestamp: 1000, counter: 1, plaintext: pcm)),
+        isNotNull);
+
+    // counter 2 is lost on the wire: 3, 4, 5 park and wait
+    expect(rx.decodeFrame(_craft(
+        senderId: initiator, timestamp: 1000, counter: 3, plaintext: pcm)),
+        isNull);
+    expect(rx.decodeFrame(_craft(
+        senderId: initiator, timestamp: 1000, counter: 4, plaintext: pcm)),
+        isNull);
+    expect(rx.decodeFrame(_craft(
+        senderId: initiator, timestamp: 1000, counter: 5, plaintext: pcm)),
+        isNull);
+
+    // counter 6 fills the room: the gap is given up as lost
+    expect(rx.decodeFrame(_craft(
+            senderId: initiator, timestamp: 1000, counter: 6, plaintext: pcm)),
+        isNotNull);
+
+    // the room drains in order
+    expect(rx.dequeueFrame(), isNotNull);
+    expect(rx.dequeueFrame(), isNotNull);
+    expect(rx.dequeueFrame(), isNotNull);
+    expect(rx.dequeueFrame(), isNull);
   });
 
   test('GCM tag: any tampered byte drops the packet', () async {

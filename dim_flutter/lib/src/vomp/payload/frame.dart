@@ -128,7 +128,9 @@ OpusGateway? createNativeOpusGateway({required int sampleRate, required int chan
     final encoder = opus.SimpleOpusEncoder(
       sampleRate: sampleRate,
       channels: channels,
-      application: opus.Application.restrictedLowdelay,
+      // speech-optimized mode: much better intelligibility at call bitrates
+      // than the music-oriented low-delay profile (a few ms more lookahead)
+      application: opus.Application.voip,
     );
     final decoder = opus.SimpleOpusDecoder(
       sampleRate: sampleRate,

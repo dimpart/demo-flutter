@@ -40,13 +40,16 @@ void main() {
     expect(played, isEmpty, reason: 'nothing may play before the threshold');
     expect(player.backlog, 2);
 
-    player.push(Uint8List(frameBytes)); // threshold reached
     player.push(Uint8List(frameBytes));
     player.push(Uint8List(frameBytes));
-    player.push(Uint8List(frameBytes)); // 6 frames queued in total
-    await Future.delayed(const Duration(milliseconds: 140));
-    expect(played, List.filled(6, frameBytes),
+    player.push(Uint8List(frameBytes));
+    player.push(Uint8List(frameBytes));
+    player.push(Uint8List(frameBytes));
+    player.push(Uint8List(frameBytes)); // threshold reached: 8 queued
+    await Future.delayed(const Duration(milliseconds: 150));
+    expect(played, List.filled(7, frameBytes),
         reason: 'one frame per 20ms tick after pre-buffering');
+    expect(player.backlog, 1);
 
     await player.stop();
   });
