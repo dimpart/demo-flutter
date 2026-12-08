@@ -2,7 +2,9 @@
 import 'package:dim_client/common.dart';
 import 'package:dim_client/cpu.dart';
 
+import '../../common/protocol/call.dart';
 import '../../common/protocol/search.dart';
+import 'app/call.dart';
 
 import 'any.dart';
 import 'handshake.dart';
@@ -20,6 +22,11 @@ class SharedContentProcessorCreator extends ClientContentProcessorCreator {
       case ContentType.TEXT:
       case 'text':
         return TextContentProcessor(facebook!, messenger!);
+
+    // voice/video call signaling (CallCommand)
+      case CallCommand.VOICE_CALL:
+      case CallCommand.VIDEO_CALL:
+        return CallCommandProcessor(facebook!, messenger!);
 
       // application only
       case ContentType.APPLICATION:

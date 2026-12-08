@@ -3,7 +3,7 @@ import 'package:get/get.dart';
 import 'package:dim_client/ok.dart';
 import 'package:dim_client/common.dart';
 
-import '../common/protocol/vomp.dart';
+import '../common/protocol/call.dart';
 
 import 'chat.dart';
 import 'chat_group.dart';
@@ -49,6 +49,11 @@ abstract class MessageBuilder with Logging {
   }
   /// Check whether this message content should be a command
   bool isCommand(Content content, ID sender) {
+    if (content is CallCommand) {
+      // call signaling renders as the call record (phone icon),
+      // never as a command label
+      return false;
+    }
     if (content.containsKey('command')) {
       return true;
     }
@@ -77,35 +82,108 @@ abstract class MessageBuilder with Logging {
     return false;
   }
 
-  String getCallRecordText(CallRecordContent content, ID sender) {
+  String getCallRecordText(CallCommand content, ID sender, {bool mine = false}) {
     try {
-      // 1. from 'template' & 'replacements'
-      final template = content['template'];
-      final replacements = content['replacements'];
-      if (template is String && replacements is Map) {
+      // 1. from 'template' & 'replacements' (synthesized records)
+      final template = content.template;
+      final replacements = content.replacements;
+      if (template != null && replacements != null) {
         return _getTempText(template.tr, replacements);
       }
       // 2. from 'text'
-      String? text = content['text'];
-      if (text != null) {
+      String text = content.text;
+      if (text.isNotEmpty) {
         return text.tr;
       }
-      // 3. from 'app', 'mod' & 'act'
-      final app = content.application;
-      final mod = content.getString('mod') ?? '';
-      final act = content.getString('act') ?? '';
-      text = '[Customized:app=@app,mod=@mod,act=@act]'.trParams({
-        'app': app,
-        'mod': mod,
-        'act': act,
-      });
-      // store message text
-      content['text'] = text;
-      return text;
+      // 3. from the act: the wire signaling itself is the record, the
+      //    collapsed message shows the last act's text
+      return _getCallActText(content, sender, mine: mine);
     } catch (e, st) {
       logError('content error: $e, $content, $st');
       return e.toString();
     }
+  }
+
+  /// Derive the record text from the wire signaling: the act plays the
+  /// role the recorder used to resolve at save time.
+  String _getCallActText(CallCommand content, ID sender, {required bool mine}) {
+    String text;
+    String? template;
+    Map? replacements;
+    switch (content.action) {
+      case CallCommand.ACT_BYE:
+        // 'Call ended (duration)' - the sender-measured talk seconds,
+        // same text on both sides
+        template = CallCommand.TEMPLATE_CALL_ENDED;
+        replacements = {'duration': _formatCallDuration(content.duration)};
+        break;
+      case CallCommand.ACT_FAILED:
+        String? reason = content.reason;
+        if (reason == CallCommand.REASON_CONNECT_LOST) {
+          template = CallCommand.TEMPLATE_CONNECT_LOST;
+          replacements = {'duration': _formatCallDuration(content.duration)};
+        } else if (reason == CallCommand.REASON_NO_ANSWER) {
+          // role-dependent: the sender side waited in vain, the receiver
+          // side missed the call (signaling.md §9)
+          text = mine ? CallCommand.REASON_NO_ANSWER : CallCommand.REASON_MISSED_CALL;
+          return text.tr;
+        } else {
+          text = reason ?? '';
+          return text.tr;
+        }
+        break;
+      case CallCommand.ACT_CANCEL:
+        if (mine) {
+          return CallCommand.REASON_CALL_CANCELLED.tr;
+        }
+        template = CallCommand.TEMPLATE_CANCELLED_BY;
+        replacements = {'did': sender.toString()};
+        break;
+      case CallCommand.ACT_REJECT:
+        if (content.reason == CallCommand.REASON_NON_FRIEND) {
+          // auto-rejected as a non-friend: keep it apart from a manual
+          // reject
+          template = CallCommand.TEMPLATE_NON_FRIEND;
+          replacements = {'did': sender.toString()};
+          break;
+        }
+        if (mine) {
+          return CallCommand.REASON_CALL_REJECTED.tr;
+        }
+        template = CallCommand.TEMPLATE_REJECTED_BY;
+        replacements = {'did': sender.toString()};
+        break;
+      case CallCommand.ACT_BUSY:
+        if (mine) {
+          return CallCommand.REASON_BUSY.tr;
+        }
+        template = CallCommand.TEMPLATE_BUSY;
+        replacements = {'did': sender.toString()};
+        break;
+      default:
+        // dial/accept/start/update: transient acts, no record text
+        return '';
+    }
+    return _getTempText(template!.tr, replacements!);
+  }
+
+  /// format talk seconds: '45s' / '1m 3s' / '1h 2m'
+  String _formatCallDuration(double? seconds) {
+    if (seconds == null) {
+      return '?';
+    }
+    final total = seconds.round();
+    if (total < 60) {
+      return '${total}s';
+    }
+    final minutes = total ~/ 60;
+    if (minutes < 60) {
+      final sec = total % 60;
+      return sec == 0 ? '${minutes}m' : '${minutes}m ${sec}s';
+    }
+    final hours = minutes ~/ 60;
+    final min = minutes % 60;
+    return min == 0 ? '${hours}h' : '${hours}h ${min}m';
   }
 
   String getText(Content content, ID sender) {

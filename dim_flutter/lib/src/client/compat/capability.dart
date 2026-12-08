@@ -1,7 +1,7 @@
 
 import 'package:dim_client/common.dart';
 
-import '../../common/protocol/vomp.dart';
+import '../../common/protocol/call.dart';
 
 
 /// Feature capability declared in the visa document ('caps' property).
@@ -69,6 +69,6 @@ class Capability {
 class Caps {
 
   /// Voice call support: 'chat.dim.telecon'
-  static const Capability telecon = Capability(VompContent.APP);
+  static const Capability telecon = Capability('chat.dim.telecon');
 
 }

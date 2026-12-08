@@ -3,12 +3,11 @@ import 'package:dim_client/compat.dart';
 import 'package:dim_client/common.dart';
 import 'package:dim_client/cpu.dart';
 
-import '../../common/protocol/app.dart';
+import '../../common/protocol/call.dart';
+import '../../common/protocol/call_ext.dart';
 import '../../common/protocol/search.dart';
-import '../../common/protocol/vomp.dart';
 import '../../ui/translation.dart';
 import '../cpu/app/translate.dart';
-import '../cpu/app/vomp.dart';
 import '../cpu/text.dart';
 import '../database.dart';
 
@@ -49,6 +48,19 @@ class CompatLibraryLoader extends LibraryLoader {
 class _CompatExtensionLoader extends ClientExtensionLoader {
 
   @override
+  void registerContentFactories() {
+    super.registerContentFactories();
+
+    // Voice Call
+    setContentFactory(CallCommand.VOICE_CALL, creator: (dict) =>
+        sharedMessageExtensions.voiceCallFactory.create(dict));
+    // Video Call
+    setContentFactory(CallCommand.VIDEO_CALL, creator: (dict) =>
+        sharedMessageExtensions.videoCallFactory.create(dict));
+
+  }
+
+  @override
   void registerCommandFactories() {
     super.registerCommandFactories();
 
@@ -66,35 +78,6 @@ class _CompatExtensionLoader extends ClientExtensionLoader {
     // Command.setFactory(StorageCommand.CONTACTS, StorageCommand::new);
     // Command.setFactory(StorageCommand.PRIVATE_KEY, StorageCommand::new);
 
-  }
-
-  @override
-  void registerCustomizedFactories() {
-    super.registerCustomizedFactories();
-
-    // Application only
-    ContentFactory factory = ContentParser((dict) {
-      // voice call record of the telecon application
-      if (dict['app'] == VompContent.APP) {
-        return CallRecordContent(dict);
-      }
-      return AppOnlyContent(dict);
-    });
-    setContentFactory(ContentType.APPLICATION, factory: factory);
-    setContentFactory('application', factory: factory);
-  }
-
-  @override
-  void registerCustomizedHandlers() {
-    super.registerCustomizedHandlers();
-
-    var filter = sharedMessageExtensions.customizedFilter as AppCustomizedFilter;
-    // 'chat.dim.telecon:vomp'
-    filter.setContentHandler(
-      app: VompContent.APP,
-      mod: VompContent.MOD,
-      handler: VompHandler(),
-    );
   }
 
 }
