@@ -138,8 +138,8 @@ abstract class MessageBuilder with Logging {
           text = mine ? 'No answer' : 'Missed call';
           return text.tr;
         }
-        List<ID>? members = content.members;
-        if (mine && members != null && members.length >= 2) {
+        List<ID> members = content.members;
+        if (mine && members.length >= 2) {
           return '${'Calling @name'.trParams({
             'name': getName(members[1])
           })}...';
@@ -194,12 +194,17 @@ abstract class MessageBuilder with Logging {
     return min == 0 ? '${hours}h' : '${hours}h ${min}m';
   }
 
-  String getText(Content content, ID sender) {
+  String getText(Content content, ID sender, {bool mine = false}) {
     try {
       var template = content['template'];
       var replacements = content['replacements'];
       if (template is String && replacements is Map) {
         return _getTempText(template, replacements);
+      }
+      if (content is CallCommand) {
+        // call signaling renders as the call record (phone icon),
+        // never as a command label
+        return getCallRecordText(content, sender, mine: mine);
       }
       if (content is Command) {
         return _getCommandText(content, sender);

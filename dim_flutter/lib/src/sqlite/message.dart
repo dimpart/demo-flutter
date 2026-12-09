@@ -4,6 +4,7 @@ import 'package:dim_client/common.dart';
 
 import '../common/dbi/message.dart';
 import '../common/constants.dart';
+import '../common/protocol/call.dart';
 
 import 'helper/error.dart';
 import 'helper/sqlite.dart';
@@ -217,7 +218,17 @@ class InstantMessageTable extends DataTableHandler<InstantMessage> implements In
     var cond = SQLConditions.compare('uid', '=', uid.toString());
     cond = cond.orCompare('uid', '=', '');
     cond = cond.andCompare('cid', '=', cid.toString());
-    cond = cond.andCompare('sender', '=', sender.toString());
+    if (content is CallCommand) {
+      // call signaling: all messages of one meeting share the dial's sn, and
+      // they come from both sides (the caller dials/starts, the callee
+      // accepts/bies) - key them by the meeting sn only, so every signaling
+      // updates the same record (one call, one record); the record keeps the
+      // latest act's own envelope, so its text (mine vs 'by @name') follows
+      // the actor; regular messages keep the sender in the key (both sides
+      // generate sns independently)
+    } else {
+      cond = cond.andCompare('sender', '=', sender.toString());
+    }
     cond = cond.andCompare('sn', '=', content.sn);
     List<InstantMessage> messages = await select(_table, columns: _selectColumns,
         conditions: cond, limit: 1);
@@ -289,7 +300,12 @@ class InstantMessageTable extends DataTableHandler<InstantMessage> implements In
     var cond = SQLConditions.compare('uid', '=', uid.toString());
     cond = cond.orCompare('uid', '=', '');
     cond = cond.andCompare('cid', '=', cid.toString());
-    cond = cond.andCompare('sender', '=', sender.toString());
+    if (content is CallCommand) {
+      // call signaling: key by the meeting sn only, same as the save does -
+      // the record may have been refreshed by signaling from both sides
+    } else {
+      cond = cond.andCompare('sender', '=', sender.toString());
+    }
     cond = cond.andCompare('sn', '=', content.sn);
     if (await delete(_table, conditions: cond) < 0) {
       logError('failed to remove message: $sender -> $chat');

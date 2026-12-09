@@ -60,28 +60,48 @@ abstract interface class CallCommand implements Command {
   //  Getters
   //
 
-  String get action;     // get 'act'
+  /// 'app' - the application ID ('chat.dim.telecon'): one of the fixed
+  /// fields, also copied onto the envelope (with 'mod' and 'act') for
+  /// the station to recognize a VoMP signaling
+  String get application;
 
-  /// the meeting ID (a temporary Polylogue ID)
+  /// 'mod' - the module name ('vomp')
+  String get module;
+
+  /// 'act' - the action name ('dial' / 'accept' / ...), same as 'cmd'
+  String get action;
+
+  /// the meeting ID (a temporary Polylogue ID, deterministically derived
+  /// from the founder's meta) - required on every act
   ID? get meeting;
 
-  /// 'dial': the two bare member IDs [initiator, receiver]
-  List<ID>? get members;
+  /// The meeting's founder (the caller): the first member - the call
+  /// record is attributed to them (protocol.md §3.5); null when the
+  /// signaling carries no members (e.g. from an old app version)
+  ID? get founder;
+
+  /// the meeting's two bare member IDs [founder, the other party] -
+  /// required on every act (signaling.md §1)
+  List<ID> get members;
 
   /// 'start': the numbered participants (device IDs with terminal) - the
   /// number is the media nonce's senderId
   Map? get participants;
 
-  /// 'magpie-bridges': where the peer is registered
+  /// the sender's logged-in registrations on the media bridges
+  /// (host + port + bid), carried by 'dial' / 'accept' / 'update'
   List<Map>? get magpieBridges;
 
-  /// 'magpie-sockets': the peer's NAT mappings
+  /// the NAT mappings observed by the sender's sockets (host + port),
+  /// carried by 'dial' / 'accept' / 'update'
   List<Map>? get magpieSockets;
 
   /// 'start': the generated meeting key (32 bytes)
   TransportableData? get meetingKey;
 
-  /// 'start': optional initial media params (codec / rate / channels)
+  /// media params (codec / rate / channels, voice or video): PROPOSED by
+  /// 'dial', CONFIRMED by 'accept', AGREED by 'start' - v1 signaling
+  /// always carries it
   Map? get media;
 
   /// 'bye' / 'dropped': the sender-measured talk seconds
@@ -95,28 +115,49 @@ abstract interface class CallCommand implements Command {
 class BaseCallCommand extends BaseCommand implements CallCommand {
   BaseCallCommand(super.dict);
 
-  BaseCallCommand.fromType(String msgType, {
+  BaseCallCommand.fromType(String msgType, ID meeting, List<ID> members, {
     required String action,
-    required ID meeting,
   }) : super.fromType(msgType, action) {
     this['app'] = 'chat.dim.telecon';
     this['mod'] = 'vomp';
     this['act'] = action;
     this['meeting'] = meeting.toString();
+    this['members'] = ID.revert(members);
   }
 
   @override
+  String get application => getString('app') ?? '';
+
+  @override
+  String get module => getString('mod') ?? '';
+
+  @override
   String get action => getString('act') ?? cmd;
+
+  /// The parent caches the factory-generated serial number in a private
+  /// field at construction, but this app stamps the meeting 'sn' over it
+  /// after the command is built (all signaling of one call share the
+  /// dial's sn) - a plain dict write does not refresh that cache, so read
+  /// the dict here to keep the local record keyed the same as the wire
+  /// message (otherwise the sender saves the call records twice).
+  @override
+  int get sn => getInt('sn', 0) ?? 0;
 
   @override
   ID? get meeting => ID.parse(getString('meeting'));
 
   @override
-  List<ID>? get members {
+  ID? get founder {
+    List<ID> array = members;
+    return array.isEmpty ? null : array[0];
+  }
+
+  @override
+  List<ID> get members {
     final array = this['members'];
     if (array is! List) {
       assert(array == null, 'members error: $array');
-      return null;
+      return [];
     }
     return ID.convert(array);
   }

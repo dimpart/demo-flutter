@@ -37,8 +37,8 @@ import 'call.dart';
 ///      "sn"      : 12345,
 ///      "time"    : 123.45,
 ///
-///      "command" : "failed",  // "dial", "accept", "reject", ...
-///      "text"    : "connect-failed",
+///      "command" : "dial",   // accept, start, reject, ...
+///      "meeting" : "call-7f3a9b2c",
 ///      ...
 ///  }
 abstract interface class VideoCallCommand implements CallCommand {
@@ -50,8 +50,8 @@ abstract interface class VideoCallCommand implements CallCommand {
 class _VideoCallCommand extends BaseCallCommand implements VideoCallCommand {
   _VideoCallCommand(super.dict);
 
-  _VideoCallCommand.fromAction(String action, ID meeting)
-      : super.fromType(CallCommand.VIDEO_CALL, action: action, meeting: meeting);
+  _VideoCallCommand.fromAction(String action, ID meeting, List<ID> members)
+      : super.fromType(CallCommand.VIDEO_CALL, action: action, meeting, members);
 
 }
 
@@ -72,16 +72,14 @@ class VideoCallCommandFactory {
   /// 'dial' - the caller rings the callee: the meeting ID (a temporary
   /// Polylogue ID derived from the caller's meta.seed = 'call-xxxx'), the two
   /// bare member IDs in order [initiator, receiver], the caller's own
-  /// port info, and the PROPOSED audio params (local capability probe result;
+  /// port info, and the PROPOSED video params (local capability probe result;
   /// signaling.md section 1).
-  VideoCallCommand dial(ID meeting, {
-    required List<ID> members,
+  VideoCallCommand dial(ID meeting, List<ID> members, {
     required List<Map> bridges,
     required List<Map> sockets,
     required Map media,
   }) {
-    final content = _VideoCallCommand.fromAction(CallCommand.ACT_DIAL, meeting);
-    content['members'] = ID.revert(members);
+    final content = _VideoCallCommand.fromAction(CallCommand.ACT_DIAL, meeting, members);
     content['magpie-bridges'] = bridges;
     content['magpie-sockets'] = sockets;
     content['media'] = media;
@@ -89,15 +87,15 @@ class VideoCallCommandFactory {
   }
 
   /// 'accept' - the callee answers with its own port info and the CONFIRMED
-  /// audio params: the dial proposal intersected with the local capability
+  /// video params: the dial proposal intersected with the local capability
   /// (either side without Opus => 'pcm16'); both sides follow it
   /// (signaling.md section 2).
-  VideoCallCommand accept(ID meeting, {
+  VideoCallCommand accept(ID meeting, List<ID> members, {
     required List<Map> bridges,
     required List<Map> sockets,
     required Map media,
   }) {
-    final content = _VideoCallCommand.fromAction(CallCommand.ACT_ACCEPT, meeting);
+    final content = _VideoCallCommand.fromAction(CallCommand.ACT_ACCEPT, meeting, members);
     content['magpie-bridges'] = bridges;
     content['magpie-sockets'] = sockets;
     content['media'] = media;
@@ -108,12 +106,12 @@ class VideoCallCommandFactory {
   /// numbered participants (both with terminal - the number is the media nonce's
   /// senderId), the generated meeting key (32 bytes) and the agreed initial
   /// media params {'codec', 'rate', 'channels'} (section 3).
-  VideoCallCommand start(ID meeting, {
+  VideoCallCommand start(ID meeting, List<ID> members, {
     required Map participants,
     required TransportableData meetingKey,
     required Map media,
   }) {
-    final content = _VideoCallCommand.fromAction(CallCommand.ACT_START, meeting);
+    final content = _VideoCallCommand.fromAction(CallCommand.ACT_START, meeting, members);
     content['participants'] = participants;
     content['meeting-key'] = meetingKey.serialize();
     content['media'] = media;
@@ -121,42 +119,44 @@ class VideoCallCommandFactory {
   }
 
   /// 'reject' - the callee declines the call (section 4).
-  VideoCallCommand reject(ID meeting) {
-    return _VideoCallCommand.fromAction(CallCommand.ACT_REJECT, meeting);
+  VideoCallCommand reject(ID meeting, List<ID> members) {
+    return _VideoCallCommand.fromAction(CallCommand.ACT_REJECT, meeting, members);
   }
 
   /// 'stranger' - the callee's devices reject a call from a non-friend
   /// automatically (section 10): machine-decided, no user action.
-  VideoCallCommand stranger(ID meeting) {
-    return _VideoCallCommand.fromAction(CallCommand.ACT_STRANGER, meeting);
+  VideoCallCommand stranger(ID meeting, List<ID> members) {
+    return _VideoCallCommand.fromAction(CallCommand.ACT_STRANGER, meeting, members);
   }
 
   /// 'cancel' - the caller aborts a still-ringing call (section 5).
-  VideoCallCommand cancel(ID meeting) {
-    return _VideoCallCommand.fromAction(CallCommand.ACT_CANCEL, meeting);
+  VideoCallCommand cancel(ID meeting, List<ID> members) {
+    return _VideoCallCommand.fromAction(CallCommand.ACT_CANCEL, meeting, members);
   }
 
   /// 'bye' - hang up, with the sender-measured talk seconds ('accept' -> 'bye')
   /// so both chat records show the same duration (section 6).
-  VideoCallCommand bye(ID meeting, {required num duration}) {
-    final content = _VideoCallCommand.fromAction(CallCommand.ACT_BYE, meeting);
+  VideoCallCommand bye(ID meeting, List<ID> members, {
+    required num duration
+  }) {
+    final content = _VideoCallCommand.fromAction(CallCommand.ACT_BYE, meeting, members);
     content['duration'] = duration;
     return content;
   }
 
   /// 'busy' - auto reply when the callee is waiting for or in another call
   /// (section 7).
-  VideoCallCommand busy(ID meeting) {
-    return _VideoCallCommand.fromAction(CallCommand.ACT_BUSY, meeting);
+  VideoCallCommand busy(ID meeting, List<ID> members) {
+    return _VideoCallCommand.fromAction(CallCommand.ACT_BUSY, meeting, members);
   }
 
   /// 'update' - mid-call push of my fresh port info after my own re-handshake
   /// (onSelfUpdated, section 8).
-  VideoCallCommand update(ID meeting, {
+  VideoCallCommand update(ID meeting, List<ID> members, {
     required List<Map> bridges,
     required List<Map> sockets,
   }) {
-    final content = _VideoCallCommand.fromAction(CallCommand.ACT_UPDATE, meeting);
+    final content = _VideoCallCommand.fromAction(CallCommand.ACT_UPDATE, meeting, members);
     content['magpie-bridges'] = bridges;
     content['magpie-sockets'] = sockets;
     return content;
@@ -168,8 +168,10 @@ class VideoCallCommandFactory {
   /// a terminal record. The 'duration' (talk seconds
   /// measured by the sending device) keeps the records in sync across
   /// devices.
-  VideoCallCommand dropped(ID meeting, {required num duration}) {
-    final content = _VideoCallCommand.fromAction(CallCommand.ACT_DROPPED, meeting);
+  VideoCallCommand dropped(ID meeting, List<ID> members, {
+    required num duration
+  }) {
+    final content = _VideoCallCommand.fromAction(CallCommand.ACT_DROPPED, meeting, members);
     content['duration'] = duration;
     return content;
   }

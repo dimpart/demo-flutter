@@ -90,12 +90,15 @@ abstract interface class MagpieClientDelegate {
 /// 'updatePipelines' (inbound port info) and 'send' (outbound data).
 class MagpieClient with Logging implements MagpieDelegate {
   MagpieClient._internal() {
-    // keep the handshake budget aligned with the FSM's CONNECTING
-    // deadline (32s, see CallTimeouts): re-send the SYN every second
-    // so a lossy long-distance path gets ~32 attempts instead of ~10
+    // handshake waves: 1s apart, 5 per burst (the handshake budget).
+    // The FSM's CONNECTING deadline (32s, see CallTimeouts) is covered
+    // by the manager's revival schedule (reprobeGates) stacked on top:
+    // bursts keep going - at growing intervals - for as long as the
+    // endpoint stays registered (a live call), so a direct path is
+    // never abandoned mid-call.
     _config.update({
       'handshake_interval': 1.0,
-      'handshake_retry_limit': 32,
+      'handshake_retry_limit': 5,
     });
   }
   static final MagpieClient _instance = MagpieClient._internal();

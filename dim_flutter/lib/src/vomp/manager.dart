@@ -29,6 +29,7 @@
  * ==============================================================================
  */
 import 'dart:io';
+import 'dart:math' show min;
 
 import 'package:dim_client/common.dart' show ID;
 import 'package:lnc/log.dart';
@@ -52,8 +53,11 @@ class PipeManager with PayloadMixIn, Logging {
       : _hub = hub, _speedo = PipeSpeedometer(hub: hub);
 
   // tunings (vomp/client.md section 7)
-  static const int reprobeInterval = 30; // seconds
-  static const int reprobeLimit = 5;
+  /// Revival gates in seconds between consecutive re-dials of a
+  /// not-ready link (Fibonacci x 7): denser early, and the last gate
+  /// repeats forever - a not-ready link keeps retrying for as long as
+  /// it stays registered (a live call), never abandoned mid-call.
+  static const List<int> reprobeGates = [7, 7, 14, 21, 35, 56, 91];
 
   /// cap of the bridge entries per peer (fake-bridge resource attack);
   /// when a new entry overflows it, the worst-ranked one is dropped
@@ -64,12 +68,6 @@ class PipeManager with PayloadMixIn, Logging {
 
   /// min interval between two send-failure fallback rounds per receiver
   static const int fallbackInterval = 10; // seconds
-
-  /// A bridge link not ready for longer than this (last SYN older than
-  /// the hub's retry budget: handshakeRetryLimit(5) x handshakeInterval
-  /// (3s)) has exhausted its budget and will stay quiet forever -
-  /// [_reviveBridges] re-dials it past this point.
-  static const int bridgeReviveInterval = 15; // seconds
 
   /// A bridge link silent longer than this at app foreground resume is
   /// likely dead (the NAT mapping expired while backgrounded) -
@@ -109,12 +107,15 @@ class PipeManager with PayloadMixIn, Logging {
   /// every bridge endpoint I dialed (my own registrations included)
   final Map<SocketAddress, _BridgeState> _bridgeStates = {};
 
-  /// direct link reviving (rate limited, capped)
-  final Map<SocketAddress, int> _directProbes = {};
+  /// direct link reviving: the last dial time and the consecutive
+  /// failed revival round (index into reprobeGates)
   final Map<SocketAddress, DateTime?> _lastProbe = {};
+  final Map<SocketAddress, int> _reprobeRounds = {};
 
-  /// bridge link reviving (rate limited)
+  /// bridge link reviving: the last revival time and the consecutive
+  /// failed revival round (index into reprobeGates)
   final Map<SocketAddress, DateTime> _lastBridgeRevive = {};
+  final Map<SocketAddress, int> _bridgeReviveRounds = {};
 
   /// my last "ACK!" per bridge endpoint: the registration proof kept
   /// for the idempotent re-send (docs/client.md section 4.3)
@@ -149,16 +150,18 @@ class PipeManager with PayloadMixIn, Logging {
         _owners(_bridgeOwners, entry.endpoint).add(did);
         _connectBridge(entry.endpoint);
       }
+      // fresh signaling re-arms the revival schedule: the peer just
+      // proved this bridge is still in use
+      _bridgeReviveRounds[entry.endpoint] = 0;
     }
     for (var entry in sockets) {
       if (peer.mergeSocket(entry)) {
         _owners(_directOwners, entry.endpoint).add(did);
         _connectDirect(entry.endpoint);
       }
-      // fresh signaling re-arms the re-probe budget: the peer just
-      // proved this endpoint is still in use, a dead direct link must
-      // not stay dead forever past its re-probe cap
-      _directProbes[entry.endpoint] = 0;
+      // fresh signaling re-arms the revival schedule: the peer just
+      // proved this endpoint is still in use
+      _reprobeRounds[entry.endpoint] = 0;
     }
   }
 
@@ -201,7 +204,7 @@ class PipeManager with PayloadMixIn, Logging {
         }
         _directOwners.remove(worst);
       }
-      _directProbes.remove(worst);
+      _reprobeRounds.remove(worst);
       _lastProbe.remove(worst);
       _hub.disconnect(worst); // orphaned: free the link
       _speedo.dropDirect(worst);
@@ -252,8 +255,10 @@ class PipeManager with PayloadMixIn, Logging {
     _directOwners.clear();
     _bridgeOwners.clear();
     _bridgeStates.clear();
-    _directProbes.clear();
+    _reprobeRounds.clear();
     _lastProbe.clear();
+    _bridgeReviveRounds.clear();
+    _lastBridgeRevive.clear();
     _fallbacks.clear();
     _connected.clear();
   }
@@ -277,7 +282,7 @@ class PipeManager with PayloadMixIn, Logging {
         }
         _directOwners.remove(remote);
       }
-      _directProbes.remove(remote);
+      _reprobeRounds.remove(remote);
       _lastProbe.remove(remote);
       _hub.disconnect(remote);
       _speedo.dropDirect(remote);
@@ -683,14 +688,12 @@ class PipeManager with PayloadMixIn, Logging {
     _reviveBridges(now);
   }
 
-  /// Revive bridge links past their handshake budget: the hub's
-  /// reconnect() goes quiet after Config.handshakeRetryLimit SYNs
-  /// (~15s at the 3s cadence) and nothing dials the link afterwards -
-  /// a network outage longer than that (elevator, network switch, a
-  /// background stretch with the timers still running) would leave the
-  /// bridge offline forever. Drop the quiet link and dial a fresh one
-  /// (a fresh link re-grants the budget), rate-limited (vomp/client.md
-  /// section 3.4).
+  /// Revive bridge links on a growing gate (the same Fibonacci
+  /// schedule as the directs): a fresh link bursts 5 SYNs (the
+  /// handshake budget), the gate paces the next burst. Ready edges
+  /// reset the schedule; the last gate repeats forever - a dead
+  /// bridge is retried for as long as the app lives, at ~5 SYNs per
+  /// 91s in the worst case.
   void _reviveBridges(DateTime now) {
     for (var remote in _bridgeStates.keys) {
       final link = _hub.getBridgeLink(remote);
@@ -699,24 +702,17 @@ class PipeManager with PayloadMixIn, Logging {
         continue;
       }
       if (link.ready) {
+        _bridgeReviveRounds.remove(remote);
         continue;
       }
-      if (!link.closed && !link.needsReconnect(now)) {
-        continue; // handshake still within its retry cadence
-      }
-      // native retries refresh lastTimeSent while the budget lasts;
-      // once it freezes past the budget, only a fresh dial helps
-      final lastSent = link.lastTimeSent;
-      if (lastSent != null &&
-          now.difference(lastSent).inSeconds < bridgeReviveInterval) {
-        continue;
-      }
+      final rounds = _bridgeReviveRounds[remote] ?? 0;
+      final gate = reprobeGates[min(rounds, reprobeGates.length - 1)];
       final last = _lastBridgeRevive[remote];
-      if (last != null &&
-          now.difference(last).inSeconds < reprobeInterval) {
+      if (last != null && now.difference(last).inSeconds < gate) {
         continue;
       }
       _lastBridgeRevive[remote] = now;
+      _bridgeReviveRounds[remote] = rounds + 1;
       logWarning('[magpie] reviving bridge link: $remote');
       _hub.disconnect(remote); // drop the quiet link, free the budget
       _connectBridge(remote);  // ... and dial a fresh one
@@ -793,7 +789,7 @@ class PipeManager with PayloadMixIn, Logging {
 
   /// Revive dead direct links: the hub only retries the handshake within
   /// its budget, past it the link goes quiet - re-dial from scratch,
-  /// rate limited and capped (vomp/client.md section 3.4).
+  /// rate limited (vomp/client.md section 3.4).
   void _reviveDirects(DateTime now) {
     for (var remote in _directOwners.keys) {
       final link = _hub.getDirectLink(remote);
@@ -802,34 +798,30 @@ class PipeManager with PayloadMixIn, Logging {
         continue;
       }
       if (link.ready) {
-        _directProbes[remote] = 0;
+        _reprobeRounds.remove(remote);
         continue;
       }
       if (link.closed || link.needsReconnect(now)) {
-        _reprobe(now, remote);
+        _redial(now, remote);
       }
     }
   }
 
-  void _reprobe(DateTime now, SocketAddress remote) {
+  /// Drop the stuck link and dial a fresh one (re-grants the handshake
+  /// budget). The gate between re-dials grows per consecutive failed
+  /// round (reprobeGates, Fibonacci x 7) and never gives up while the
+  /// endpoint stays registered (a live call): a direct path that turns
+  /// viable mid-call is caught within one gate, and the ranking
+  /// switches to it on its first PONG (rtt.md section 4).
+  void _redial(DateTime now, SocketAddress remote) {
+    final rounds = _reprobeRounds[remote] ?? 0;
+    final gate = reprobeGates[min(rounds, reprobeGates.length - 1)];
     final last = _lastProbe[remote];
-    if (last != null &&
-        now.difference(last).inSeconds < reprobeInterval) {
+    if (last != null && now.difference(last).inSeconds < gate) {
       return;
     }
-    _redial(now, remote);
-  }
-
-  /// Drop the stuck link and dial a fresh one (re-grants the handshake
-  /// budget); counts against the endpoint's re-probe cap, shared by the
-  /// passive tick path and the send-failure fallback.
-  void _redial(DateTime now, SocketAddress remote) {
-    final count = (_directProbes[remote] ?? 0) + 1;
-    if (count > reprobeLimit) {
-      return; // stays dead until the peer's next signaling arrives
-    }
-    _directProbes[remote] = count;
     _lastProbe[remote] = now;
+    _reprobeRounds[remote] = rounds + 1;
     _hub.disconnect(remote); // drop the stuck link
     _connectDirect(remote);  // ... and dial a fresh link (resets its budget)
   }
@@ -838,13 +830,13 @@ class PipeManager with PayloadMixIn, Logging {
   /// an already dialed endpoint is reused as-is.
   void _connectBridge(SocketAddress remote) {
     _bridgeStates.putIfAbsent(remote, _BridgeState.new);
+    _lastBridgeRevive[remote] ??= DateTime.now();
     _hub.connectBridge(remote);
   }
 
   /// Dial the peer's direct endpoint (B=0) and start bookkeeping:
   /// idempotent, an already dialed endpoint is reused as-is.
   void _connectDirect(SocketAddress remote) {
-    _directProbes[remote] ??= 0;
     _lastProbe[remote] ??= DateTime.now();
     _hub.connect(remote);
   }

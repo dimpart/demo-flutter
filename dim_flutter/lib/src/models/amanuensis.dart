@@ -250,7 +250,7 @@ class Amanuensis with Logging {
       return;
     }
     // get last message
-    String last = mb.getText(content, sender);
+    String last = mb.getText(content, sender, mine: sender == currentUser.identifier);
     if (last.isEmpty) {
       logWarning('content text empty: $content');
       return;
