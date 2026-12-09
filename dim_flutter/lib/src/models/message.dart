@@ -50,9 +50,9 @@ abstract class MessageBuilder with Logging {
   /// Check whether this message content should be a command
   bool isCommand(Content content, ID sender) {
     if (content is CallCommand) {
-      // call signaling renders as the call record (phone icon),
-      // never as a command label
-      return false;
+      // the transport 'update' stays hidden; the other acts render as
+      // the call record (phone icon), never as a command label
+      return content.action == CallCommand.ACT_UPDATE;
     }
     if (content.containsKey('command')) {
       return true;
@@ -84,19 +84,8 @@ abstract class MessageBuilder with Logging {
 
   String getCallRecordText(CallCommand content, ID sender, {bool mine = false}) {
     try {
-      // 1. from 'template' & 'replacements' (synthesized records)
-      final template = content.template;
-      final replacements = content.replacements;
-      if (template != null && replacements != null) {
-        return _getTempText(template.tr, replacements);
-      }
-      // 2. from 'text'
-      String text = content.text;
-      if (text.isNotEmpty) {
-        return text.tr;
-      }
-      // 3. from the act: the wire signaling itself is the record, the
-      //    collapsed message shows the last act's text
+      // the record text derives from the act: all call commands are
+      // saved now, and the collapsed message shows the last act's text
       return _getCallActText(content, sender, mine: mine);
     } catch (e, st) {
       logError('content error: $e, $content, $st');
@@ -108,63 +97,82 @@ abstract class MessageBuilder with Logging {
   /// role the recorder used to resolve at save time.
   String _getCallActText(CallCommand content, ID sender, {required bool mine}) {
     String text;
-    String? template;
-    Map? replacements;
     switch (content.action) {
       case CallCommand.ACT_BYE:
-        // 'Call ended (duration)' - the sender-measured talk seconds,
-        // same text on both sides
-        template = CallCommand.TEMPLATE_CALL_ENDED;
-        replacements = {'duration': _formatCallDuration(content.duration)};
-        break;
-      case CallCommand.ACT_FAILED:
-        String? reason = content.reason;
-        if (reason == CallCommand.REASON_CONNECT_LOST) {
-          template = CallCommand.TEMPLATE_CONNECT_LOST;
-          replacements = {'duration': _formatCallDuration(content.duration)};
-        } else if (reason == CallCommand.REASON_NO_ANSWER) {
-          // role-dependent: the sender side waited in vain, the receiver
-          // side missed the call (signaling.md §9)
-          text = mine ? CallCommand.REASON_NO_ANSWER : CallCommand.REASON_MISSED_CALL;
-          return text.tr;
-        } else {
-          text = reason ?? '';
-          return text.tr;
-        }
-        break;
+        // the sender-measured talk seconds, same text on both sides
+        return 'Call ended (@duration)'.trParams({
+          'duration': _formatCallDuration(content.duration),
+        });
+      case CallCommand.ACT_DROPPED:
+        return 'Call dropped (@duration)'.trParams({
+          'duration': _formatCallDuration(content.duration),
+        });
       case CallCommand.ACT_CANCEL:
         if (mine) {
-          return CallCommand.REASON_CALL_CANCELLED.tr;
+          return 'Call cancelled'.tr;
         }
-        template = CallCommand.TEMPLATE_CANCELLED_BY;
-        replacements = {'did': sender.toString()};
-        break;
-      case CallCommand.ACT_REJECT:
-        if (content.reason == CallCommand.REASON_NON_FRIEND) {
-          // auto-rejected as a non-friend: keep it apart from a manual
-          // reject
-          template = CallCommand.TEMPLATE_NON_FRIEND;
-          replacements = {'did': sender.toString()};
-          break;
-        }
+        return 'Call cancelled by @name'.trParams({'name': getName(sender)});
+      case CallCommand.ACT_STRANGER:
+        // auto-rejected as a non-friend: keep it apart from a manual
+        // reject
         if (mine) {
-          return CallCommand.REASON_CALL_REJECTED.tr;
+          return 'Stranger rejected'.tr;
         }
-        template = CallCommand.TEMPLATE_REJECTED_BY;
-        replacements = {'did': sender.toString()};
-        break;
+        return 'Stranger rejected by @name'.trParams({'name': getName(sender)});
+      case CallCommand.ACT_REJECT:
+        if (mine) {
+          return 'Call rejected'.tr;
+        }
+        return 'Call rejected by @name'.trParams({'name': getName(sender)});
       case CallCommand.ACT_BUSY:
         if (mine) {
-          return CallCommand.REASON_BUSY.tr;
+          return 'Busy'.tr;
         }
-        template = CallCommand.TEMPLATE_BUSY;
-        replacements = {'did': sender.toString()};
-        break;
+        return '@name is busy now'.trParams({'name': getName(sender)});
+      case CallCommand.ACT_DIAL:
+        // direction + time derive the outcome: while the ringing
+        // timeout has not passed, the record reads as 'calling'; a
+        // dial that stays the last signaling afterwards means the
+        // call was never answered (no-answer / missed-call by role)
+        if (_callTimedOut(content, CallCommand.ringingTimeout)) {
+          text = mine ? 'No answer' : 'Missed call';
+          return text.tr;
+        }
+        List<ID>? members = content.members;
+        if (mine && members != null && members.length >= 2) {
+          return '${'Calling @name'.trParams({
+            'name': getName(members[1])
+          })}...';
+        }
+        return '${'@name is calling'.trParams({
+          'name': getName(sender)
+        })}...';
+      case CallCommand.ACT_ACCEPT:
+        if (mine) {
+          return 'Call accepted'.tr;
+        }
+        return 'Call accepted by @name'.trParams({'name': getName(sender)});
+      case CallCommand.ACT_START:
+        // media setup: while the connecting timeout has not passed, the
+        // record reads as 'connecting'; a start that stays the last
+        // signaling afterwards means the connection failed
+        if (_callTimedOut(content, CallCommand.connectingTimeout)) {
+          return 'Connection failed'.tr;
+        }
+        return '${'Connecting'.tr}...';
       default:
-        // dial/accept/start/update: transient acts, no record text
+        // unknown acts: no record text
         return '';
     }
-    return _getTempText(template!.tr, replacements!);
+  }
+
+  /// Check whether the signaling is older than the given timeout.
+  bool _callTimedOut(Content content, Duration timeout) {
+    DateTime? sent = content.time;
+    if (sent == null) {
+      return false;
+    }
+    return DateTime.now().difference(sent) >= timeout;
   }
 
   /// format talk seconds: '45s' / '1m 3s' / '1h 2m'

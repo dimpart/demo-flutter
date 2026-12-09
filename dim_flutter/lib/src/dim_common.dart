@@ -1,6 +1,7 @@
 
 export 'common/protocol/call.dart';
-export 'common/protocol/call_ext.dart';
+export 'common/protocol/call_voice.dart';
+export 'common/protocol/call_video.dart';
 export 'common/protocol/search.dart';
 
 export 'common/dbi/app.dart';

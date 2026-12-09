@@ -39,49 +39,28 @@ abstract interface class CallCommand implements Command {
   static const VIDEO_CALL = '${0x86}'; // 1000 0110
 
   /// VoMP act names (vomp/signaling.md).
-  static const ACT_DIAL   = 'dial';
-  static const ACT_ACCEPT = 'accept';
-  static const ACT_START  = 'start';
-  static const ACT_REJECT = 'reject';
-  static const ACT_CANCEL = 'cancel';
-  static const ACT_BYE    = 'bye';
-  static const ACT_BUSY   = 'busy';
-  static const ACT_UPDATE = 'update';
-  static const ACT_FAILED = 'failed';
+  static const ACT_DIAL     = 'dial';
+  static const ACT_ACCEPT   = 'accept';
+  static const ACT_START    = 'start';
+  static const ACT_REJECT   = 'reject';
+  static const ACT_STRANGER = 'stranger';
+  static const ACT_CANCEL   = 'cancel';
+  static const ACT_BYE      = 'bye';
+  static const ACT_BUSY     = 'busy';
+  static const ACT_UPDATE   = 'update';
+  static const ACT_DROPPED  = 'dropped';
 
-  /// synthesized local record (never transmitted, not a wire act)
-  static const ACT_RECORD = 'record';
-
-  /// Call end reasons (vomp/signaling.md section 9): the 'failed' act
-  /// carries one of these on the wire, the terminal records store them
-  /// as the keys translated by the language packs (intl_*.dart).
-  static const REASON_NO_ANSWER      = 'no-answer';
-  static const REASON_CONNECT_FAILED = 'connect-failed';
-  static const REASON_CONNECT_LOST   = 'connect-lost';
-  static const REASON_MISSED_CALL    = 'missed-call';
-  static const REASON_BUSY           = 'busy';
-  static const REASON_CALL_REJECTED  = 'call-rejected';
-  static const REASON_CALL_CANCELLED = 'call-cancelled';
-  static const REASON_CALL_ENDED     = 'call-ended';
-  static const REASON_NON_FRIEND     = 'non-friend-call';
-
-  /// Record display templates: the keys must match the language packs
-  /// (each language renders its own punctuation).
-  static const TEMPLATE_REJECTED_BY  = 'Call rejected by \${did}';
-  static const TEMPLATE_CANCELLED_BY = 'Call cancelled by \${did}';
-  static const TEMPLATE_BUSY         = '\${did} is busy now';
-  static const TEMPLATE_CALL_ENDED   = 'Call ended (\${duration})';
-  static const TEMPLATE_CONNECT_LOST = 'Connection lost (\${duration})';
-  static const TEMPLATE_NON_FRIEND   = 'Call request from a non-friend was rejected by \${did}';
+  /// Ringing timeout: a dial that stays the last signaling of the call
+  /// past this point renders as no-answer / missed-call (role-dependent),
+  /// so the record needs no synthesized content for the timeout.
+  static const ringingTimeout = Duration(seconds: 45);
+  static const connectingTimeout = Duration(seconds: 32);
 
   //
   //  Getters
   //
 
-  String get action;     // get 'command'
-  String get text;       // get 'text'
-  String? get template;  // get 'template'
-  Map? get replacements; // get 'replacements'
+  String get action;     // get 'act'
 
   /// the meeting ID (a temporary Polylogue ID)
   ID? get meeting;
@@ -105,36 +84,96 @@ abstract interface class CallCommand implements Command {
   /// 'start': optional initial media params (codec / rate / channels)
   Map? get media;
 
-  /// 'bye': the sender-measured talk seconds
+  /// 'bye' / 'dropped': the sender-measured talk seconds
   double? get duration;
-
-  /// 'failed': why the call ended without a user action
-  /// (no-answer / connect-failed / connect-lost, signaling.md section 9).
-  String? get reason;
 }
 
-///  Voice call command: {
-///      "type"    : 0x84,
-///      "sn"      : 12345,
-///      "time"    : 123.45,
-///
-///      "command" : "failed",  // dial, accept, reject, ...
-///      "text"    : "connect-failed",
-///      ...
-///  }
-abstract interface class VoiceCallCommand implements CallCommand {
+//
+//  Base Implementation
+//
 
-}
+class BaseCallCommand extends BaseCommand implements CallCommand {
+  BaseCallCommand(super.dict);
 
-///  Video call command: {
-///      "type"    : 0x86,
-///      "sn"      : 12345,
-///      "time"    : 123.45,
-///
-///      "command" : "failed",  // "dial", "accept", "reject", ...
-///      "text"    : "connect-failed",
-///      ...
-///  }
-abstract interface class VideoCallCommand implements CallCommand {
+  BaseCallCommand.fromType(String msgType, {
+    required String action,
+    required ID meeting,
+  }) : super.fromType(msgType, action) {
+    this['app'] = 'chat.dim.telecon';
+    this['mod'] = 'vomp';
+    this['act'] = action;
+    this['meeting'] = meeting.toString();
+  }
+
+  @override
+  String get action => getString('act') ?? cmd;
+
+  @override
+  ID? get meeting => ID.parse(getString('meeting'));
+
+  @override
+  List<ID>? get members {
+    final array = this['members'];
+    if (array is! List) {
+      assert(array == null, 'members error: $array');
+      return null;
+    }
+    return ID.convert(array);
+  }
+
+  @override
+  Map? get participants {
+    final info = this['participants'];
+    if (info is! Map) {
+      assert(info == null, 'participants info error: $info');
+      return null;
+    }
+    return info;
+  }
+
+  @override
+  List<Map>? get magpieBridges {
+    final array = this['magpie-bridges'];
+    if (array is! List) {
+      assert(array == null, 'magpie-bridges error: $array');
+      return null;
+    }
+    // JSON round-trip turns 'List<Map>' into 'List<dynamic>'
+    return array.whereType<Map>().toList();
+  }
+
+  @override
+  List<Map>? get magpieSockets {
+    final array = this['magpie-sockets'];
+    if (array is! List) {
+      assert(array == null, 'magpie-sockets error: $array');
+      return null;
+    }
+    return array.whereType<Map>().toList();
+  }
+
+  @override
+  TransportableData? get meetingKey {
+    var ted = _meetingKey;
+    if (ted == null) {
+      ted = TransportableData.parse(this['meeting-key']);
+      _meetingKey = ted;
+    }
+    return ted;
+  }
+  TransportableData? _meetingKey;
+
+  @override
+  Map? get media {
+    final info = this['media'];
+    if (info is! Map) {
+      assert(info == null, 'meta info error: $info');
+      return null;
+    }
+    return info;
+  }
+
+  @override
+  double? get duration => getDouble('duration');
 
 }

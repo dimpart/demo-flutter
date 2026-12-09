@@ -4,7 +4,8 @@ import 'package:dim_client/common.dart';
 import 'package:dim_client/cpu.dart';
 
 import '../../common/protocol/call.dart';
-import '../../common/protocol/call_ext.dart';
+import '../../common/protocol/call_video.dart';
+import '../../common/protocol/call_voice.dart';
 import '../../common/protocol/search.dart';
 import '../../ui/translation.dart';
 import '../cpu/app/translate.dart';
@@ -52,11 +53,11 @@ class _CompatExtensionLoader extends ClientExtensionLoader {
     super.registerContentFactories();
 
     // Voice Call
-    setContentFactory(CallCommand.VOICE_CALL, creator: (dict) =>
-        sharedMessageExtensions.voiceCallFactory.create(dict));
+    setContentFactory(CallCommand.VOICE_CALL,
+        creator: (dict) => VoiceCallCommand.create(dict));
     // Video Call
-    setContentFactory(CallCommand.VIDEO_CALL, creator: (dict) =>
-        sharedMessageExtensions.videoCallFactory.create(dict));
+    setContentFactory(CallCommand.VIDEO_CALL,
+        creator: (dict) => VideoCallCommand.create(dict));
 
   }
 
