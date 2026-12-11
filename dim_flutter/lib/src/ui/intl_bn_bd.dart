@@ -243,6 +243,51 @@ final Map<String, String> intlBnBd = {
   'Translate': 'অনুবাদ',
 
   //
+  //  Voice Call
+  //
+  'Voice Call': 'ভয়েস কল',
+
+  'Calling': 'কল করা হচ্ছে',
+  'Incoming Voice Call': 'ইনকামিং ভয়েস কল',
+  // 'Connecting': 'সংযোগ হচ্ছে...',
+  'Reconnecting': 'নেটওয়ার্ক অস্থির, পুনরায় সংযোগ হচ্ছে...',
+  'Call Ended': 'কল শেষ হয়েছে',
+
+  'Reject': 'প্রত্যাখ্যান করুন',
+  // 'Accept': 'গ্রহণ করুন',
+  // 'Cancel': 'বাতিল করুন',
+  'Hang Up': 'কল শেষ করুন',
+  'Mute': 'নীরব করুন',
+  'Speaker': 'স্পিকার',
+
+  'Direct': 'সরাসরি',
+  'Bridged': 'রিলে',
+  'Encrypted': 'এনক্রিপ্টেড',
+  'Bandwidth usage': 'ব্যান্ডউইড্থ',
+
+  // Reasons for Call History
+  'Connection failed': 'সংযোগ ব্যর্থ হয়েছে।',
+  'Call dropped': 'সংযোগ বিচ্ছিন্ন হয়েছে।',
+  'No answer': 'কোনো সাড়া নেই।',
+  'Missed call': 'মিসড কল।',
+  'Busy': 'লাইন ব্যস্ত।',
+  'Call rejected': 'প্রত্যাখ্যান করা হয়েছে।',
+  'Call cancelled': 'বাতিল করা হয়েছে।',
+  'Call ended': 'কল শেষ হয়েছে।',
+  'Stranger rejected': 'বন্ধু নন এমন ব্যক্তির কল অনুরোধ স্বয়ংক্রিয়ভাবে প্রত্যাখ্যান করা হয়েছে।',
+  'Call accepted': 'কল গ্রহণ করা হয়েছে।',
+
+  'Call rejected by @name': '@name কল প্রত্যাখ্যান করেছেন।',
+  'Call cancelled by @name': '@name কল বাতিল করেছেন।',
+  'Call ended (@duration)': 'কল শেষ হয়েছে (সময়কাল @duration)।',
+  'Call dropped (@duration)': 'সংযোগ বিচ্ছিন্ন হয়েছে (সময়কাল @duration)।',
+  'Stranger rejected by @name': '@name বন্ধু নন এমন ব্যক্তির কল অনুরোধ স্বয়ংক্রিয়ভাবে প্রত্যাখ্যান করেছেন।',
+  '@name is busy now': '@name এখন ব্যস্ত।',
+  'Call accepted by @name': '@name কলটি গ্রহণ করেছে।',
+  'Calling @name': '@name-কে কল করা হচ্ছে',
+  '@name is calling': '@name কল করছে',
+
+  //
   //  Video Player
   //
   'Video Player': 'ভিডিও প্লেয়ার',

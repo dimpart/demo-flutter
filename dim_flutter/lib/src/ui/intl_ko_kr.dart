@@ -242,6 +242,51 @@ final Map<String, String> intlKoKr = {
   'Translate': '번역',
 
   //
+  //  Voice Call
+  //
+  'Voice Call': '음성 통화',
+
+  'Calling': '연결 중...',
+  'Incoming Voice Call': '수신 음성 통화',
+  // 'Connecting': '연결하는 중...',
+  'Reconnecting': '네트워크 불안정, 재연결 중...',
+  'Call Ended': '통화 종료',
+
+  'Reject': '거절',
+  // 'Accept': '수락',
+  // 'Cancel': '취소',
+  'Hang Up': '끊기',
+  'Mute': '음소거',
+  'Speaker': '스피커',
+
+  'Direct': '직접 연결',
+  'Bridged': '중계 연결',
+  'Encrypted': '암호화됨',
+  'Bandwidth usage': '대역폭 사용량',
+
+  // Reasons for Call History
+  'Connection failed': '연결 실패.',
+  'Call dropped': '연결 끊김.',
+  'No answer': '응답 없음.',
+  'Missed call': '부재중 전화.',
+  'Busy': '통화 중.',
+  'Call rejected': '거절됨.',
+  'Call cancelled': '취소됨.',
+  'Call ended': '통화 종료.',
+  'Stranger rejected': '친구가 아닌 사용자의 통화 요청이 자동으로 거부되었습니다.',
+  'Call accepted': '통화가 수락되었습니다.',
+
+  'Call rejected by @name': '@name님이 거절했습니다.',
+  'Call cancelled by @name': '@name님이 취소했습니다.',
+  'Call ended (@duration)': '통화 종료 (통화 시간 @duration).',
+  'Call dropped (@duration)': '연결 끊김 (통화 시간 @duration).',
+  'Stranger rejected by @name': '@name님이 친구가 아닌 사용자의 통화 요청을 자동으로 거부했습니다.',
+  '@name is busy now': '@name님은 지금 통화 중입니다.',
+  'Call accepted by @name': '@name님이 통화를 수락했습니다.',
+  'Calling @name': '@name님께 전화 거는 중',
+  '@name is calling': '@name님이 전화 거는 중',
+
+  //
   //  Video Player
   //
   'Video Player': '비디오 플레이어',

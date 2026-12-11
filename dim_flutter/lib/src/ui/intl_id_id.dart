@@ -243,6 +243,51 @@ final Map<String, String> intlIdId = {
   'Translate': 'Terjemahkan',
 
   //
+  //  Voice Call
+  //
+  'Voice Call': 'Panggilan suara',
+
+  'Calling': 'Memanggil...',
+  'Incoming Voice Call': 'Panggilan suara masuk',
+  // 'Connecting': 'Menyambung...',
+  'Reconnecting': 'Jaringan tidak stabil, menghubungkan kembali...',
+  'Call Ended': 'Panggilan berakhir',
+
+  'Reject': 'Tolak',
+  // 'Accept': 'Terima',
+  // 'Cancel': 'Batal',
+  'Hang Up': 'Akhiri',
+  'Mute': 'Bisukan',
+  'Speaker': 'Pengeras suara',
+
+  'Direct': 'Langsung',
+  'Bridged': 'Relai',
+  'Encrypted': 'Terenkripsi',
+  'Bandwidth usage': 'Penggunaan',
+
+  // Reasons for Call History
+  'Connection failed': 'Koneksi gagal.',
+  'Call dropped': 'Koneksi terputus.',
+  'No answer': 'Tidak dijawab.',
+  'Missed call': 'Panggilan tak terjawab.',
+  'Busy': 'Sibuk.',
+  'Call rejected': 'Ditolak.',
+  'Call cancelled': 'Dibatalkan.',
+  'Call ended': 'Panggilan berakhir.',
+  'Stranger rejected': 'Permintaan panggilan dari bukan teman ditolak otomatis.',
+  'Call accepted': 'Panggilan diterima.',
+
+  'Call rejected by @name': 'Panggilan ditolak oleh @name.',
+  'Call cancelled by @name': 'Panggilan dibatalkan oleh @name.',
+  'Call ended (@duration)': 'Panggilan berakhir (durasi @duration).',
+  'Call dropped (@duration)': 'Koneksi terputus (durasi @duration).',
+  'Stranger rejected by @name': 'Permintaan panggilan dari bukan teman ditolak otomatis oleh @name.',
+  '@name is busy now': '@name sedang sibuk.',
+  'Call accepted by @name': 'Panggilan diterima oleh @name.',
+  'Calling @name': 'Menghubungi @name',
+  '@name is calling': '@name menelepon',
+
+  //
   //  Video Player
   //
   'Video Player': 'Pemutar Video',

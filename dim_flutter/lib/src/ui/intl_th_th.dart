@@ -173,7 +173,7 @@ final Map<String, String> intlThTh = {
   'View More Members': 'ดูสมาชิกเพิ่มเติม',
   'Group Members (@count)': 'สมาชิกกลุ่ม (@count)',
   'Non-Member': 'ไม่ใช่สมาชิก',
-  'Image Not Found': 'ไม่พบรูปภา��',
+  'Image Not Found': 'ไม่พบรูปภาพ',
   'Failed to load image @filename': 'ไม่สามารถโหลดรูป "@filename" ได้',
 
   'Forward Rich Text': 'ส่งข้อความ Rich Text ต่อ',
@@ -241,6 +241,51 @@ final Map<String, String> intlThTh = {
   'Mentioned': 'คุณถูกกล่าวถึง',
 
   'Translate': 'แปล',
+
+  //
+  //  Voice Call
+  //
+  'Voice Call': 'การโทรด้วยเสียง',
+
+  'Calling': 'กำลังโทร',
+  'Incoming Voice Call': 'การโทรด้วยเสียงสายเข้า',
+  // 'Connecting': 'กำลังเชื่อมต่อ',
+  'Reconnecting': 'เครือข่ายไม่เสถียร, กำลังเชื่อมต่อใหม่',
+  'Call Ended': 'จบการโทรแล้ว',
+
+  'Reject': 'ปฏิเสธ',
+  // 'Accept': 'ยอมรับ',
+  // 'Cancel': 'ยกเลิก',
+  'Hang Up': 'วางสาย',
+  'Mute': 'ปิดเสียง',
+  'Speaker': 'ลำโพง',
+
+  'Direct': 'ตรง',
+  'Bridged': 'ผ่านรีเลย์',
+  'Encrypted': 'เข้ารหัส',
+  'Bandwidth usage': 'การใช้แบนวิดท์',
+
+  // Reasons for Call History
+  'Connection failed': 'การเชื่อมต่อล้มเหลว.',
+  'Call dropped': 'การเชื่อมต่อขาด.',
+  'No answer': 'ไม่มีคนรับสาย.',
+  'Missed call': 'สายที่ไม่ได้รับ.',
+  'Busy': 'ไม่ว่าง.',
+  'Call rejected': 'ปฏิเสธแล้ว.',
+  'Call cancelled': 'ยกเลิกแล้ว.',
+  'Call ended': 'จบการโทรแล้ว.',
+  'Stranger rejected': 'คำขอโทรจากผู้ที่ไม่ใช่เพื่อนถูกปฏิเสธอัตโนมัติ',
+  'Call accepted': 'รับสายแล้ว',
+
+  'Call rejected by @name': '@name ปฏิเสธสาย.',
+  'Call cancelled by @name': '@name ยกเลิกการโทร.',
+  'Call ended (@duration)': 'จบการโทร (ระยะเวลา @duration).',
+  'Call dropped (@duration)': 'การเชื่อมต่อขาด (ระยะเวลา @duration).',
+  'Stranger rejected by @name': '@name ปฏิเสธสายจากผู้ที่ไม่ใช่เพื่อนโดยอัตโนมัติ',
+  '@name is busy now': '@name ไม่ว่างตอนนี้.',
+  'Call accepted by @name': '@name รับสายแล้',
+  'Calling @name': 'กำลังโทรหา @name',
+  '@name is calling': '@name กำลังโทร',
 
   //
   //  Video Player

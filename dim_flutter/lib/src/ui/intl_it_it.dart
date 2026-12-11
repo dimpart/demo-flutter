@@ -243,6 +243,51 @@ final Map<String, String> intlItIt = {
   'Translate': 'Tradurre',
 
   //
+  //  Voice Call
+  //
+  'Voice Call': 'Chiamata vocale',
+
+  'Calling': 'Chiamata in corso',
+  'Incoming Voice Call': 'Chiamata vocale in arrivo',
+  // 'Connecting': 'Connessione...',
+  'Reconnecting': 'Rete instabile, riconnessione...',
+  'Call Ended': 'Chiamata terminata',
+
+  'Reject': 'Rifiuta',
+  // 'Accept': 'Accetta',
+  // 'Cancel': 'Annulla',
+  'Hang Up': 'Riaggancia',
+  'Mute': 'Silenzia',
+  'Speaker': 'Vivavoce',
+
+  'Direct': 'Diretta',
+  'Bridged': 'Ritrasmessa',
+  'Encrypted': 'Cifrata',
+  'Bandwidth usage': 'Utilizzo',
+
+  // Reasons for Call History
+  'Connection failed': 'Connessione non riuscita.',
+  'Call dropped': 'Connessione persa.',
+  'No answer': 'Nessuna risposta.',
+  'Missed call': 'Chiamata mancata.',
+  'Busy': 'Occupata.',
+  'Call rejected': 'Chiamata rifiutata.',
+  'Call cancelled': 'Chiamata annullata.',
+  'Call ended': 'Chiamata terminata.',
+  'Stranger rejected': 'Richiesta di chiamata da un non amico rifiutata automaticamente.',
+  'Call accepted': 'Chiamata accettata.',
+
+  'Call rejected by @name': 'Chiamata rifiutata da @name.',
+  'Call cancelled by @name': 'Chiamata annullata da @name.',
+  'Call ended (@duration)': 'Chiamata terminata (durata @duration).',
+  'Call dropped (@duration)': 'Connessione persa (durata @duration).',
+  'Stranger rejected by @name': 'Richiesta di chiamata da un non amico rifiutata automaticamente da @name.',
+  '@name is busy now': '@name è occupato in questo momento.',
+  'Call accepted by @name': 'Chiamata accettata da @name.',
+  'Calling @name': 'Chiamata a @name',
+  '@name is calling': '@name sta chiamando',
+
+  //
   //  Video Player
   //
   'Video Player': 'Lettore video',

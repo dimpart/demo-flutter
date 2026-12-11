@@ -124,8 +124,8 @@ final Map<String, String> intlFrFr = {
   'Chats': 'Chats',
   'Contacts': 'Contacts',
   'Me': 'Moi',
-  'Services' : 'Services',
-  'Service Bots' : 'Bots de service',
+  'Services': 'Services',
+  'Service Bots': 'Bots de service',
 
   // Contacts
   'New Friends': 'Nouveaux amis',
@@ -241,6 +241,51 @@ final Map<String, String> intlFrFr = {
   'Mentioned': 'Tu as été mentionné',
 
   'Translate': 'Traduire',
+
+  //
+  //  Voice Call
+  //
+  'Voice Call': 'Appel audio',
+
+  'Calling': 'Appel en cours',
+  'Incoming Voice Call': 'Appel audio entrant',
+  // 'Connecting': 'Connexion...',
+  'Reconnecting': 'Réseau instable, reconnexion...',
+  'Call Ended': 'Appel terminé',
+
+  'Reject': 'Refuser',
+  // 'Accept': 'Accepter',
+  // 'Cancel': 'Annuler',
+  'Hang Up': 'Raccrocher',
+  'Mute': 'Muet',
+  'Speaker': 'Haut-parleur',
+
+  'Direct': 'Direct',
+  'Bridged': 'Via relais',
+  'Encrypted': 'Chiffré',
+  'Bandwidth usage': 'Débit',
+
+  // Reasons for Call History
+  'Connection failed': 'Échec de la connexion.',
+  'Call dropped': 'Connexion perdue.',
+  'No answer': 'Pas de réponse.',
+  'Missed call': 'Appel manqué.',
+  'Busy': 'Occupé.',
+  'Call rejected': 'Appel refusé.',
+  'Call cancelled': 'Appel annulé.',
+  'Call ended': 'Appel terminé.',
+  'Stranger rejected': 'Demande d\'appel d\'un inconnu rejetée automatiquement.',
+  'Call accepted': 'Appel accepté.',
+
+  'Call rejected by @name': 'Appel refusé par @name.',
+  'Call cancelled by @name': 'Appel annulé par @name.',
+  'Call ended (@duration)': 'Appel terminé (durée @duration).',
+  'Call dropped (@duration)': 'Connexion perdue (durée @duration).',
+  'Stranger rejected by @name': 'Demande d\'appel d\'un inconnu rejetée automatiquement par @name.',
+  '@name is busy now': '@name est occupé en ce moment.',
+  'Call accepted by @name': 'Appel accepté par @name.',
+  'Calling @name': 'Appel à @name',
+  '@name is calling': '@name appelle',
 
   //
   //  Video Player

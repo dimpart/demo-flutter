@@ -241,6 +241,51 @@ final Map<String, String> intlZhCn = {
   'Translate': '翻译',
 
   //
+  //  Voice Call
+  //
+  'Voice Call': '语音通话',
+
+  'Calling': '正在呼叫',
+  'Incoming Voice Call': '语音来电',
+  // 'Connecting': '正在连接',
+  'Reconnecting': '网络不稳定，正在重新连接',
+  'Call Ended': '通话结束',
+
+  'Reject': '拒绝',
+  // 'Accept': '接受',
+  // 'Cancel': '取消',
+  'Hang Up': '挂断',
+  'Mute': '静音',
+  'Speaker': '扬声器',
+
+  'Direct': '直连',
+  'Bridged': '中转',
+  'Encrypted': '已加密',
+  'Bandwidth usage': '带宽占用',
+
+  // Reasons for Call History
+  'Connection failed': '连接失败。',
+  'Call dropped': '连接已断开。',
+  'No answer': '对方无应答。',
+  'Missed call': '未接听。',
+  'Busy': '对方忙线中。',
+  'Call rejected': '已拒绝。',
+  'Call cancelled': '已取消。',
+  'Call ended': '通话已结束。',
+  'Stranger rejected': '非好友的通话请求，已自动拒绝。',
+  'Call accepted': '通话已接受。',
+
+  'Call rejected by @name': '呼叫被 @name 拒绝了。',
+  'Call cancelled by @name': '呼叫已被 @name 取消。',
+  'Call ended (@duration)': '通话结束（时长 @duration）。',
+  'Call dropped (@duration)': '连接已断开（时长 @duration）。',
+  'Stranger rejected by @name': '@name 已自动拒绝非好友的通话请求。',
+  '@name is busy now': '@name 忙线中。',
+  'Call accepted by @name': '呼叫被 @name 接受了。',
+  'Calling @name': '正在呼叫 @name',
+  '@name is calling': '@name 正在呼叫',
+
+  //
   //  Video Player
   //
   'Video Player': '视频播放器',

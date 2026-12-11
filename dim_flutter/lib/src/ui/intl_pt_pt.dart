@@ -243,6 +243,51 @@ final Map<String, String> intlPtPt = {
   'Translate': 'Traduzir',
 
   //
+  //  Voice Call
+  //
+  'Voice Call': 'Chamada de voz',
+
+  'Calling': 'A chamar',
+  'Incoming Voice Call': 'Chamada de voz a chegar',
+  // 'Connecting': 'A ligar',
+  'Reconnecting': 'Rede instável, a restabelecer a ligação',
+  'Call Ended': 'Chamada terminada',
+
+  'Reject': 'Recusar',
+  // 'Accept': 'Aceitar',
+  // 'Cancel': 'Cancelar',
+  'Hang Up': 'Desligar',
+  'Mute': 'Silenciar',
+  'Speaker': 'Altifalante',
+
+  'Direct': 'Direta',
+  'Bridged': 'Em ponte',
+  'Encrypted': 'Encriptada',
+  'Bandwidth usage': 'Uso de banda',
+
+  // Reasons for Call History
+  'Connection failed': 'Falha na ligação.',
+  'Call dropped': 'Ligação perdida.',
+  'No answer': 'Sem resposta.',
+  'Missed call': 'Chamada não atendida.',
+  'Busy': 'Linha ocupada.',
+  'Call rejected': 'Chamada recusada.',
+  'Call cancelled': 'Chamada cancelada.',
+  'Call ended': 'Chamada terminada.',
+  'Stranger rejected': 'Pedido de chamada de um desconhecido rejeitado automaticamente.',
+  'Call accepted': 'Chamada aceite.',
+
+  'Call rejected by @name': 'Chamada recusada por @name.',
+  'Call cancelled by @name': 'Chamada cancelada por @name.',
+  'Call ended (@duration)': 'Chamada terminada (duração @duration).',
+  'Call dropped (@duration)': 'Ligação perdida (duração @duration).',
+  'Stranger rejected by @name': 'Pedido de chamada de um desconhecido recusado automaticamente por @name.',
+  '@name is busy now': '@name está ocupado neste momento.',
+  'Call accepted by @name': 'Chamada aceite por @name.',
+  'Calling @name': 'A ligar a @name',
+  '@name is calling': '@name está a ligar',
+
+  //
   //  Video Player
   //
   'Video Player': 'Reprodutor de Vídeo',

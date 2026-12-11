@@ -244,6 +244,51 @@ final Map<String, String> intlEsEs = {
   'Translate': 'Traducir',
 
   //
+  //  Voice Call
+  //
+  'Voice Call': 'Llamada de voz',
+
+  'Calling': 'Llamando...',
+  'Incoming Voice Call': 'Llamada de voz entrante',
+  // 'Connecting': 'Conectando...',
+  'Reconnecting': 'Red inestable, reconectando...',
+  'Call Ended': 'Llamada finalizada',
+
+  'Reject': 'Rechazar',
+  // 'Accept': 'Aceptar',
+  // 'Cancel': 'Cancelar',
+  'Hang Up': 'Colgar',
+  'Mute': 'Silenciar',
+  'Speaker': 'Altavoz',
+
+  'Direct': 'Directa',
+  'Bridged': 'En puente',
+  'Encrypted': 'Cifrada',
+  'Bandwidth usage': 'Uso de banda',
+
+  // Reasons for Call History
+  'Connection failed': 'Fallo de conexión.',
+  'Call dropped': 'Conexión perdida.',
+  'No answer': 'Sin respuesta.',
+  'Missed call': 'Llamada perdida.',
+  'Busy': 'Ocupado.',
+  'Call rejected': 'Llamada rechazada.',
+  'Call cancelled': 'Llamada cancelada.',
+  'Call ended': 'Llamada finalizada.',
+  'Stranger rejected': 'Solicitud de llamada de un desconocido rechazada automáticamente.',
+  'Call accepted': 'Llamada aceptada.',
+
+  'Call rejected by @name': 'Llamada rechazada por @name.',
+  'Call cancelled by @name': 'Llamada cancelada por @name.',
+  'Call ended (@duration)': 'Llamada finalizada (duración @duration).',
+  'Call dropped (@duration)': 'Conexión perdida (duración @duration).',
+  'Stranger rejected by @name': 'Llamada de un desconocido rechazada automáticamente por @name.',
+  '@name is busy now': '@name está ocupado ahora mismo.',
+  'Call accepted by @name': 'Llamada aceptada por @name.',
+  'Calling @name': 'Llamando a @name',
+  '@name is calling': '@name está llamando',
+
+  //
   //  Video Player
   //
   'Video Player': 'Reproductor de video',

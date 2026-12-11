@@ -243,6 +243,51 @@ final Map<String, String> intlAfZa = {
   'Translate': 'Vertaal',
 
   //
+  //  Voice Call
+  //
+  'Voice Call': 'Stemoproep',
+
+  'Calling': 'Bel tans',
+  'Incoming Voice Call': 'Inkomende stemoproep',
+  // 'Connecting': 'Verbind tans',
+  'Reconnecting': 'Netwerk onstabiel, verbind tans weer',
+  'Call Ended': 'Gesprek beëindig',
+
+  'Reject': 'Weier',
+  // 'Accept': 'Aanvaar',
+  // 'Cancel': 'Kanselleer',
+  'Hang Up': 'Hang op',
+  'Mute': 'Demp',
+  'Speaker': 'Luidspreker',
+
+  'Direct': 'Direk',
+  'Bridged': 'Gebrug',
+  'Encrypted': 'Versleutel',
+  'Bandwidth usage': 'Gebruik',
+
+  // Reasons for Call History
+  'Connection failed': 'Verbinding het misluk.',
+  'Call dropped': 'Verbinding verbreek.',
+  'No answer': 'Geen antwoord.',
+  'Missed call': 'Gemiste oproep.',
+  'Busy': 'Besig.',
+  'Call rejected': 'Geweier.',
+  'Call cancelled': 'Geannuleer.',
+  'Call ended': 'Gesprek beëindig.',
+  'Stranger rejected': 'Oproepversoek van \'n nie-vriend is outomaties geweier.',
+  'Call accepted': 'Oproep aanvaar.',
+
+  'Call rejected by @name': 'Oproep geweier deur @name.',
+  'Call cancelled by @name': 'Oproep geannuleer deur @name.',
+  'Call ended (@duration)': 'Gesprek beëindig (duur @duration).',
+  'Call dropped (@duration)': 'Verbinding verbreek (duur @duration).',
+  'Stranger rejected by @name': 'Oproepversoek van \'n nie-vriend geweier deur @name.',
+  '@name is busy now': '@name is nou besig.',
+  'Call accepted by @name': 'Oproep aanvaar deur @name.',
+  'Calling @name': 'Skakel @name',
+  '@name is calling': '@name skakel',
+
+  //
   //  Video Player
   //
   'Video Player': 'Video Speler',

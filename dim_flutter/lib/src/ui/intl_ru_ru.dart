@@ -153,7 +153,7 @@ final Map<String, String> intlRuRu = {
 
   'Edit Profile': 'Редактировать профиль',
   'Change Avatar': 'Сменить аватар',
-  'Update & Broadcast': 'Обновить и тра��слировать',
+  'Update & Broadcast': 'Обновить и транслировать',
 
   'Devices': 'Устройства',
   'My Devices': 'Мои устройства',
@@ -241,6 +241,51 @@ final Map<String, String> intlRuRu = {
   'Mentioned': 'Вас упомянули',
 
   'Translate': 'Перевести',
+
+  //
+  //  Voice Call
+  //
+  'Voice Call': 'Голосовой звонок',
+
+  'Calling': 'Вызов...',
+  'Incoming Voice Call': 'Входящий голосовой звонок',
+  // 'Connecting': 'Соединение...',
+  'Reconnecting': 'Нестабильная сеть, переподключение...',
+  'Call Ended': 'Звонок завершён',
+
+  'Reject': 'Отклонить',
+  // 'Accept': 'Принять',
+  // 'Cancel': 'Отмена',
+  'Hang Up': 'Завершить',
+  'Mute': 'Без звука',
+  'Speaker': 'Громкая связь',
+
+  'Direct': 'Напрямую',
+  'Bridged': 'Ретранслятор',
+  'Encrypted': 'Зашифровано',
+  'Bandwidth usage': 'Трафик',
+
+  // Reasons for Call History
+  'Connection failed': 'Не удалось подключиться.',
+  'Call dropped': 'Соединение потеряно.',
+  'No answer': 'Без ответа.',
+  'Missed call': 'Пропущенный звонок.',
+  'Busy': 'Занято.',
+  'Call rejected': 'Отклонено.',
+  'Call cancelled': 'Отменено.',
+  'Call ended': 'Звонок завершён.',
+  'Stranger rejected': 'Запрос на звонок от пользователя не из списка друзей отклонён автоматически.',
+  'Call accepted': 'Звонок принят.',
+
+  'Call rejected by @name': 'Звонок от @name отклонён.',
+  'Call cancelled by @name': 'Звонок от @name отменён.',
+  'Call ended (@duration)': 'Звонок завершён (длительность @duration).',
+  'Call dropped (@duration)': 'Соединение потеряно (длительность @duration).',
+  'Stranger rejected by @name': '@name автоматически отклонил звонок от пользователя не из списка друзей',
+  '@name is busy now': '@name сейчас занят.',
+  'Call accepted by @name': 'Звонок принят @name.',
+  'Calling @name': 'Звонок @name',
+  '@name is calling': '@name звонит',
 
   //
   //  Video Player

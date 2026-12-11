@@ -153,6 +153,16 @@ class MicRecorder with Logging {
         // most devices)
         audioSource: AndroidAudioSource.voiceCommunication,
       ),
+      // the plugin's default iOS options include defaultToSpeaker: every
+      // start/restart would flip the call audio back to the loudspeaker
+      // and reset the controller's speaker override - keep only the
+      // Bluetooth options, the call session owns the routing
+      iosConfig: const IosRecordConfig(
+        categoryOptions: [
+          IosAudioCategoryOption.allowBluetooth,
+          IosAudioCategoryOption.allowBluetoothA2DP,
+        ],
+      ),
     ));
   }
 

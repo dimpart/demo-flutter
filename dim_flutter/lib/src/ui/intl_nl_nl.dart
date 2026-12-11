@@ -243,6 +243,51 @@ final Map<String, String> intlNlNl = {
   'Translate': 'Vertalen',
 
   //
+  //  Voice Call
+  //
+  'Voice Call': 'Spraakgesprek',
+
+  'Calling': 'Aan het bellen',
+  'Incoming Voice Call': 'Inkomend spraakgesprek',
+  // 'Connecting': 'Verbinden',
+  'Reconnecting': 'Netwerk instabiel, opnieuw verbinden',
+  'Call Ended': 'Gesprek beëindigd',
+
+  'Reject': 'Weigeren',
+  // 'Accept': 'Accepteren',
+  // 'Cancel': 'Annuleren',
+  'Hang Up': 'Ophangen',
+  'Mute': 'Dempen',
+  'Speaker': 'Speaker',
+
+  'Direct': 'Direct',
+  'Bridged': 'Gebrugd',
+  'Encrypted': 'Versleuteld',
+  'Bandwidth usage': 'Verbruik',
+
+  // Reasons for Call History
+  'Connection failed': 'Verbinding mislukt.',
+  'Call dropped': 'Verbinding verbroken.',
+  'No answer': 'Geen antwoord.',
+  'Missed call': 'Gemiste oproep.',
+  'Busy': 'Bezig.',
+  'Call rejected': 'Geweigerd.',
+  'Call cancelled': 'Geannuleerd.',
+  'Call ended': 'Gesprek beëindigd.',
+  'Stranger rejected': 'Oproepverzoek van een niet-vriend automatisch geweigerd.',
+  'Call accepted': 'Oproep geaccepteerd.',
+
+  'Call rejected by @name': 'Oproep geweigerd door @name.',
+  'Call cancelled by @name': 'Oproep geannuleerd door @name.',
+  'Call ended (@duration)': 'Gesprek beëindigd (duur @duration).',
+  'Call dropped (@duration)': 'Verbinding verbroken (duur @duration).',
+  'Stranger rejected by @name': 'Oproep van een niet-vriend automatisch geweigerd door @name.',
+  '@name is busy now': '@name is nu bezig.',
+  'Call accepted by @name': 'Oproep geaccepteerd door @name.',
+  'Calling @name': 'Bellen met @name',
+  '@name is calling': '@name belt',
+
+  //
   //  Video Player
   //
   'Video Player': 'Videospeler',

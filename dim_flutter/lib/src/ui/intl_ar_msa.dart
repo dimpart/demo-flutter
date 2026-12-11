@@ -243,6 +243,51 @@ final Map<String, String> intlAr = {
   'Translate': 'ترجمة',
 
   //
+  //  Voice Call
+  //
+  'Voice Call': 'مكالمة صوتية',
+
+  'Calling': 'جارٍ الاتصال',
+  'Incoming Voice Call': 'مكالمة صوتية واردة',
+  // 'Connecting': 'جارٍ الاتصال',
+  'Reconnecting': 'الشبكة غير مستقرة، جارٍ إعادة الاتصال',
+  'Call Ended': 'انتهت المكالمة',
+
+  'Reject': 'رفض',
+  // 'Accept': 'قبول',
+  // 'Cancel': 'إلغاء',
+  'Hang Up': 'إنهاء المكالمة',
+  'Mute': 'كتم الصوت',
+  'Speaker': 'مكبر الصوت',
+
+  'Direct': 'مباشر',
+  'Bridged': 'عبر وسيط',
+  'Encrypted': 'مشفَّر',
+  'Bandwidth usage': 'الاستخدام',
+
+  // Reasons for Call History
+  'Connection failed': 'فشل الاتصال.',
+  'Call dropped': 'انقطع الاتصال.',
+  'No answer': 'لا رد.',
+  'Missed call': 'مكالمة فائتة.',
+  'Busy': 'الخط مشغول.',
+  'Call rejected': 'تم رفض المكالمة.',
+  'Call cancelled': 'تم إلغاء المكالمة.',
+  'Call ended': 'انتهت المكالمة.',
+  'Stranger rejected': 'تم رفض طلب المكالمة من غير صديق تلقائياً.',
+  'Call accepted': 'تم قبول المكالمة.',
+
+  'Call rejected by @name': 'تم رفض المكالمة من @name.',
+  'Call cancelled by @name': 'تم إلغاء المكالمة من @name.',
+  'Call ended (@duration)': 'انتهت المكالمة (المدة @duration).',
+  'Call dropped (@duration)': 'انقطع الاتصال (المدة @duration).',
+  'Stranger rejected by @name': 'رفض @name تلقائياً طلب المكالمة من غير صديق.',
+  '@name is busy now': '@name مشغول الآن.',
+  'Call accepted by @name': 'تم قبول المكالمة من @name.',
+  'Calling @name': 'مكالمة إلى @name',
+  '@name is calling': '@name يتصل',
+
+  //
   //  Video Player
   //
   'Video Player': 'مشغل الفيديو',

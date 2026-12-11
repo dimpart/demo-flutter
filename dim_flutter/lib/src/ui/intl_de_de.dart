@@ -243,6 +243,51 @@ final Map<String, String> intlDeDe = {
   'Translate': 'Übersetzen',
 
   //
+  //  Voice Call
+  //
+  'Voice Call': 'Sprachanruf',
+
+  'Calling': 'Anrufen...',
+  'Incoming Voice Call': 'Eingehender Sprachanruf',
+  // 'Connecting': 'Verbinden...',
+  'Reconnecting': 'Netzwerk instabil, neu verbinden...',
+  'Call Ended': 'Anruf beendet',
+
+  'Reject': 'Ablehnen',
+  // 'Accept': 'Annehmen',
+  // 'Cancel': 'Abbrechen',
+  'Hang Up': 'Auflegen',
+  'Mute': 'Stumm',
+  'Speaker': 'Lautsprecher',
+
+  'Direct': 'Direkt',
+  'Bridged': 'Vermittelt',
+  'Encrypted': 'Verschlüsselt',
+  'Bandwidth usage': 'Verbrauch',
+
+  // Reasons for Call History
+  'Connection failed': 'Verbindung fehlgeschlagen.',
+  'Call dropped': 'Verbindung verloren.',
+  'No answer': 'Keine Antwort.',
+  'Missed call': 'Verpasster Anruf.',
+  'Busy': 'Besetzt.',
+  'Call rejected': 'Abgelehnt.',
+  'Call cancelled': 'Abgebrochen.',
+  'Call ended': 'Anruf beendet.',
+  'Stranger rejected': 'Anrufanfrage eines Nicht-Freundes automatisch abgelehnt.',
+  'Call accepted': 'Anruf angenommen.',
+
+  'Call rejected by @name': 'Anruf von @name abgelehnt.',
+  'Call cancelled by @name': 'Anruf von @name abgebrochen.',
+  'Call ended (@duration)': 'Anruf beendet (Dauer @duration).',
+  'Call dropped (@duration)': 'Verbindung verloren (Dauer @duration).',
+  'Stranger rejected by @name': 'Anrufanfrage eines Nicht-Freundes wurde von @name automatisch abgelehnt.',
+  '@name is busy now': '@name ist gerade beschäftigt.',
+  'Call accepted by @name': 'Anruf von @name angenommen.',
+  'Calling @name': 'Anruf an @name ',
+  '@name is calling': '@name ruft an',
+
+  //
   //  Video Player
   //
   'Video Player': 'Videoplayer',

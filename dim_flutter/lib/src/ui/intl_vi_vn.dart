@@ -243,6 +243,51 @@ final Map<String, String> intlViVN = {
   'Translate': 'Dịch',
 
   //
+  //  Voice Call
+  //
+  'Voice Call': 'Cuộc gọi thoại',
+
+  'Calling': 'Đang gọi',
+  'Incoming Voice Call': 'Cuộc gọi thoại đến',
+  // 'Connecting': 'Đang kết nối...',
+  'Reconnecting': 'Mạng không ổn định, đang kết nối lại...',
+  'Call Ended': 'Cuộc gọi đã kết thúc',
+
+  'Reject': 'Từ chối',
+  // 'Accept': 'Chấp nhận',
+  // 'Cancel': 'Hủy',
+  'Hang Up': 'Kết thúc cuộc gọi',
+  'Mute': 'Tắt tiếng',
+  'Speaker': 'Loa ngoài',
+
+  'Direct': 'Trực tiếp',
+  'Bridged': 'Chuyển tiếp',
+  'Encrypted': 'Đã mã hóa',
+  'Bandwidth usage': 'Băng thông',
+
+  // Reasons for Call History
+  'Connection failed': 'Kết nối thất bại.',
+  'Call dropped': 'Mất kết nối.',
+  'No answer': 'Không ai nghe máy.',
+  'Missed call': 'Cuộc gọi nhỡ.',
+  'Busy': 'Máy bận.',
+  'Call rejected': 'Đã từ chối.',
+  'Call cancelled': 'Đã hủy.',
+  'Call ended': 'Cuộc gọi đã kết thúc.',
+  'Stranger rejected': 'Yêu cầu gọi từ người không phải bạn bè đã bị tự động từ chối.',
+  'Call accepted': 'Cuộc gọi được chấp nhận.',
+
+  'Call rejected by @name': '@name đã từ chối cuộc gọi.',
+  'Call cancelled by @name': '@name đã hủy cuộc gọi.',
+  'Call ended (@duration)': 'Cuộc gọi đã kết thúc (thời lượng @duration).',
+  'Call dropped (@duration)': 'Mất kết nối (thời lượng @duration).',
+  'Stranger rejected by @name': '@name đã tự động từ chối cuộc gọi từ người không phải bạn bè.',
+  '@name is busy now': '@name đang bận.',
+  'Call accepted by @name': 'Cuộc gọi được @name chấp nhận.',
+  'Calling @name': 'Đang gọi tới @name',
+  '@name is calling': '@name đang gọi',
+
+  //
   //  Video Player
   //
   'Video Player': 'Trình phát video',

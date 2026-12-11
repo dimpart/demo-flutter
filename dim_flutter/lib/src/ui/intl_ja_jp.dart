@@ -243,6 +243,51 @@ final Map<String, String> intlJaJp = {
   'Translate': '翻訳',
 
   //
+  //  Voice Call
+  //
+  'Voice Call': '音声通話',
+
+  'Calling': '呼び出し中',
+  'Incoming Voice Call': '音声通話着信',
+  // 'Connecting': '接続中...',
+  'Reconnecting': 'ネットワークが不安定、再接続中...',
+  'Call Ended': '通話終了',
+
+  'Reject': '拒否',
+  // 'Accept': '応答',
+  // 'Cancel': 'キャンセル',
+  'Hang Up': '通話を終了',
+  'Mute': 'ミュート',
+  'Speaker': 'スピーカー',
+
+  'Direct': '直接接続',
+  'Bridged': '中継接続',
+  'Encrypted': '暗号化済み',
+  'Bandwidth usage': '帯域使用量',
+
+  // Reasons for Call History
+  'Connection failed': '接続に失敗しました。',
+  'Call dropped': '接続が切断されました。',
+  'No answer': '応答なし。',
+  'Missed call': '不在着信。',
+  'Busy': '話中。',
+  'Call rejected': '拒否されました。',
+  'Call cancelled': 'キャンセルされました。',
+  'Call ended': '通話が終了しました。',
+  'Stranger rejected': '友人以外からの通話リクエストを自動的に拒否しました。',
+  'Call accepted': '通話に応答しました。',
+
+  'Call rejected by @name': '@nameさんが拒否しました。',
+  'Call cancelled by @name': '@nameさんがキャンセルしました。',
+  'Call ended (@duration)': '通話が終了しました（通話時間 @duration）。',
+  'Call dropped (@duration)': '接続が切断されました（通話時間 @duration）。',
+  'Stranger rejected by @name': '@nameさんが友人以外からの通話リクエストを自動的に拒否しました。',
+  '@name is busy now': '@nameさんは話中です。',
+  'Call accepted by @name': '@nameさんが通話に応答しました。',
+  'Calling @name': '@nameさんに発信中',
+  '@name is calling': '@nameさんから着信',
+
+  //
   //  Video Player
   //
   'Video Player': 'ビデオプレーヤー',

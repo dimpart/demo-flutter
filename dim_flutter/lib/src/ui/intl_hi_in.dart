@@ -243,6 +243,51 @@ final Map<String, String> intlHiIn = {
   'Translate': 'अनुवाद',
 
   //
+  //  Voice Call
+  //
+  'Voice Call': 'वॉइस कॉल',
+
+  'Calling': 'कॉल की जा रही है',
+  'Incoming Voice Call': 'इनकमिंग वॉइस कॉल',
+  // 'Connecting': 'कनेक्ट हो रहा है',
+  'Reconnecting': 'नेटवर्क अस्थिर है, दोबारा कनेक्ट हो रहा है',
+  'Call Ended': 'कॉल समाप्त हुई',
+
+  'Reject': 'नकारें',
+  // 'Accept': 'स्वीकारें',
+  // 'Cancel': 'रद्द करें',
+  'Hang Up': 'कॉल काटें',
+  'Mute': 'म्यूट करें',
+  'Speaker': 'स्पीकर',
+
+  'Direct': 'सीधा',
+  'Bridged': 'रिले',
+  'Encrypted': 'एन्क्रिप्टेड',
+  'Bandwidth usage': 'बैंडविड्थ उपयोग',
+
+  // Reasons for Call History
+  'Connection failed': 'कनेक्शन विफल रहा।',
+  'Call dropped': 'कनेक्शन डिस्कनेक्ट हो गया।',
+  'No answer': 'कोई जवाब नहीं।',
+  'Missed call': 'मिस्ड कॉल।',
+  'Busy': 'लाइन व्यस्त है।',
+  'Call rejected': 'कॉल नकार दी गई।',
+  'Call cancelled': 'कॉल रद्द कर दी गई।',
+  'Call ended': 'कॉल समाप्त हुई।',
+  'Stranger rejected': 'गैर-मित्र की कॉल अनुरोध स्वतः अस्वीकार कर दी गई।',
+  'Call accepted': 'कॉल स्वीकार की गई।',
+
+  'Call rejected by @name': '@name ने कॉल नकार दी।',
+  'Call cancelled by @name': '@name ने कॉल रद्द कर दी।',
+  'Call ended (@duration)': 'कॉल समाप्त हुई (अवधि @duration)।',
+  'Call dropped (@duration)': 'कनेक्शन डिस्कनेक्ट हो गया (अवधि @duration)।',
+  'Stranger rejected by @name': '@name ने गैर-मित्र की कॉल स्वतः अस्वीकार कर दी।',
+  '@name is busy now': '@name अभी व्यस्त है।',
+  'Call accepted by @name': 'कॉल को @name द्वारा स्वीकार किया गया।',
+  'Calling @name': '@name को कॉल की जा रही है',
+  '@name is calling': '@name कॉल कर रहे हैं',
+
+  //
   //  Video Player
   //
   'Video Player': 'वीडियो प्लेयर',

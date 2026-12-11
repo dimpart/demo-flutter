@@ -242,6 +242,51 @@ final Map<String, String> intlTrTr = {
   'Translate': 'Çevir',
 
   //
+  //  Voice Call
+  //
+  'Voice Call': 'Sesli arama',
+
+  'Calling': 'Aranıyor...',
+  'Incoming Voice Call': 'Gelen sesli arama',
+  // 'Connecting': 'Bağlanıyor...',
+  'Reconnecting': 'Ağ dengesiz, yeniden bağlanılıyor...',
+  'Call Ended': 'Görüşme sona erdi',
+
+  'Reject': 'Reddet',
+  // 'Accept': 'Kabul et',
+  // 'Cancel': 'İptal',
+  'Hang Up': 'Kapat',
+  'Mute': 'Sessize al',
+  'Speaker': 'Hoparlör',
+
+  'Direct': 'Doğrudan',
+  'Bridged': 'Röle',
+  'Encrypted': 'Şifreli',
+  'Bandwidth usage': 'Bant kullanımı',
+
+  // Reasons for Call History
+  'Connection failed': 'Bağlantı kurulamadı.',
+  'Call dropped': 'Bağlantı kesildi.',
+  'No answer': 'Cevap yok.',
+  'Missed call': 'Cevapsız çağrı.',
+  'Busy': 'Meşgul.',
+  'Call rejected': 'Reddedildi.',
+  'Call cancelled': 'İptal edildi.',
+  'Call ended': 'Görüşme sona erdi.',
+  'Stranger rejected': 'Arkadaş olmayan birinden gelen arama isteği otomatik olarak reddedildi.',
+  'Call accepted': 'Arama kabul edildi.',
+
+  'Call rejected by @name': '@name aramayı reddetti.',
+  'Call cancelled by @name': '@name aramayı iptal etti.',
+  'Call ended (@duration)': 'Görüşme sona erdi (süre @duration).',
+  'Call dropped (@duration)': 'Bağlantı kesildi (süre @duration).',
+  'Stranger rejected by @name': '@name, arkadaş olmayan birinden gelen arama isteğini otomatik olarak reddetti.',
+  '@name is busy now': '@name şu anda meşgul.',
+  'Call accepted by @name': 'Arama @name tarafından kabul edildi.',
+  'Calling @name': '@name aranıyor',
+  '@name is calling': '@name arıyor',
+
+  //
   //  Video Player
   //
   'Video Player': 'Video Oynatıcı',

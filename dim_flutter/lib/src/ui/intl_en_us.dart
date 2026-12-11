@@ -242,6 +242,51 @@ final Map<String, String> intlEnUs = {
   'Translate': 'Translate',
 
   //
+  //  Voice Call
+  //
+  'Voice Call': 'Voice Call',
+
+  'Calling': 'Calling',
+  'Incoming Voice Call': 'Incoming Voice Call',
+  // 'Connecting': 'Connecting',
+  'Reconnecting': 'Network Unstable, Reconnecting',
+  'Call Ended': 'Call Ended',
+
+  'Reject': 'Reject',
+  // 'Accept': 'Accept',
+  // 'Cancel': 'Cancel',
+  'Hang Up': 'Hang Up',
+  'Mute': 'Mute',
+  'Speaker': 'Speaker',
+
+  'Direct': 'Direct',
+  'Bridged': 'Bridged',
+  'Encrypted': 'Encrypted',
+  'Bandwidth usage': 'Bandwidth usage',
+
+  // Reasons for Call History
+  'Connection failed': 'Connection failed.',
+  'Call dropped': 'Call dropped.',
+  'No answer': 'No answer.',
+  'Missed call': 'Missed call.',
+  'Busy': 'Busy.',
+  'Call rejected': 'Call rejected.',
+  'Call cancelled': 'Call cancelled.',
+  'Call ended': 'Call ended.',
+  'Stranger rejected': 'Stranger rejected.',
+  'Call accepted': 'Call accepted.',
+
+  'Call rejected by @name': 'Call rejected by @name.',
+  'Call cancelled by @name': 'Call cancelled by @name.',
+  'Call ended (@duration)': 'Call ended (@duration).',
+  'Call dropped (@duration)': 'Call dropped (@duration).',
+  'Stranger rejected by @name': 'Stranger rejected by @name.',
+  '@name is busy now': '@name is busy now.',
+  'Call accepted by @name': 'Call accepted by @name.',
+  'Calling @name': 'Calling @name',
+  '@name is calling': '@name is calling',
+
+  //
   //  Video Player
   //
   'Video Player': 'Video Player',
