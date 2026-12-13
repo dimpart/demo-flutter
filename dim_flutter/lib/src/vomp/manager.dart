@@ -73,7 +73,25 @@ class PipeManager with PayloadMixIn, Logging {
   /// likely dead (the NAT mapping expired while backgrounded) -
   /// [resumeBridges] re-dials it instead of waiting for the 60s
   /// session-stale detection.
-  static const int resumeStaleAfter = 5; // seconds
+  ///
+  /// MUST stay well above the link heartbeat interval (Config
+  /// 'heartbeat_interval', 10s): a healthy idle link sees a downlink
+  /// only once per heartbeat round, so a 5s threshold read healthy
+  /// links as dead - every signaling-time resume() then tore the whole
+  /// data plane down (close + rebind) mid-call-setup, and the accept
+  /// signaling went out with empty port info (the handshakes were still
+  /// on their way back) - the caller was left without candidates.
+  static const int resumeStaleAfter = 35; // seconds
+
+  /// One heartbeat round (MUST match Config 'heartbeat_interval', 10s):
+  /// a link silent longer than this at app foreground resume has missed
+  /// a full heartbeat - it gets probed and verified (see MagpieClient
+  /// resume()).
+  static const int heartbeatStaleAfter = 10; // seconds
+
+  /// How long the foreground resume waits for the heartbeat replies
+  /// before declaring the shared socket dead and rebinding it.
+  static const Duration verifyDelay = Duration(seconds: 3);
 
   /// consecutive "connection unconfirmed" FAILs before the bridge link
   /// is re-handshaken (docs/client.md section 4.3)
@@ -129,6 +147,25 @@ class PipeManager with PayloadMixIn, Logging {
 
   /// last send-failure fallback round per receiver
   final Map<ID, DateTime> _fallbacks = {};
+
+  /// Snapshot every registered peer's pipelines (endpoints + bids):
+  /// taken before a socket rebind, restored after - the peers' own
+  /// registrations survive my rebind, only mine die.
+  Map<ID, PeerPipelines> snapshotPipelines() => Map.of(_peers);
+
+  /// Re-register the peers' pipelines after a socket rebind: without
+  /// this the call goes deaf/mute - my probes/media cannot leave (no
+  /// pipelines to send on), and the peer's snapshot did not change, so
+  /// no 'update' signaling will come to re-register them.
+  void restorePipelines(Map<ID, PeerPipelines> snapshot) {
+    if (snapshot.isNotEmpty) {
+      final peers = snapshot.keys.map((did) => did.toString()).join(', ');
+      logWarning('[magpie] restoring pipelines: $peers');
+    }
+    for (var peer in snapshot.values) {
+      updatePipelines(peer.did, peer.bridges.values, peer.sockets.values);
+    }
+  }
 
   /// Register the peer's port info (from its 'dial'/'accept' signaling):
   /// dial every bridge server and every direct endpoint listed there.

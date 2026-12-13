@@ -29,6 +29,9 @@ class ChannelMethods {
   static const String startPlay          = "startPlay";
   static const String stopPlay           = "stopPlay";
 
+  static const String startCallService   = "startCallService";
+  static const String stopCallService    = "stopCallService";
+
   static const String onRecordFinished   = "onRecordFinished";
   static const String onPlayFinished     = "onPlayFinished";
 

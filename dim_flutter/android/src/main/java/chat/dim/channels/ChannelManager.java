@@ -29,6 +29,9 @@ final class ChannelMethods {
     static final String START_PLAY = "startPlay";
     static final String STOP_PLAY = "stopPlay";
 
+    static final String START_CALL_SERVICE = "startCallService";
+    static final String STOP_CALL_SERVICE = "stopCallService";
+
     static final String ON_RECORD_FINISHED = "onRecordFinished";
     static final String ON_PLAY_FINISHED = "onPlayFinished";
 

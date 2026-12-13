@@ -55,4 +55,13 @@ class AudioChannel extends SafeChannel {
         'path': path,
       });
 
+  /// Android only: the call foreground service keeps the mic accessible
+  /// while the app is backgrounded / the screen is locked; no-op calls
+  /// on other platforms (the invoke errors are swallowed by SafeChannel)
+  Future<void> startCallService() async =>
+      await invoke(ChannelMethods.startCallService, null);
+
+  Future<void> stopCallService() async =>
+      await invoke(ChannelMethods.stopCallService, null);
+
 }

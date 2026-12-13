@@ -1,6 +1,7 @@
 package chat.dim.channels;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.ContextWrapper;
 import android.net.Uri;
 import android.os.Handler;
@@ -23,12 +24,15 @@ import chat.dim.filesys.LocalCache;
 import chat.dim.filesys.Paths;
 import chat.dim.ui.media.AudioPlayer;
 import chat.dim.ui.media.AudioRecorder;
+import chat.dim.ui.media.CallService;
 import chat.dim.utils.Log;
 
 public class AudioChannel extends MethodChannel {
 
     private AudioPlayer audioPlayer = null;
     private AudioRecorder audioRecorder = null;
+
+    private Context appContext = null;
 
     public AudioChannel(@NonNull BinaryMessenger messenger, @NonNull String name, @NonNull MethodCodec codec) {
         super(messenger, name, codec);
@@ -40,6 +44,10 @@ public class AudioChannel extends MethodChannel {
     }
     public void initAudioRecorder(Activity activity) {
         audioRecorder = new AudioRecorder(activity);
+    }
+
+    public void initCallService(Context context) {
+        appContext = context;
     }
 
     public void onRecordFinished(String mp4Path, float seconds) {
@@ -88,7 +96,37 @@ public class AudioChannel extends MethodChannel {
                     stopPlay(path);
                     break;
                 }
+                case ChannelMethods.START_CALL_SERVICE: {
+                    startCallService();
+                    break;
+                }
+                case ChannelMethods.STOP_CALL_SERVICE: {
+                    stopCallService();
+                    break;
+                }
+                default:
+                    break;
             }
+            // every invoke must be replied, or the Dart side awaits forever
+            result.success(null);
+        }
+
+        private void startCallService() {
+            Context context = ChannelManager.getInstance().audioChannel.appContext;
+            if (context == null) {
+                Log.error("call service context is not initialized");
+                return;
+            }
+            CallService.start(context);
+        }
+
+        private void stopCallService() {
+            Context context = ChannelManager.getInstance().audioChannel.appContext;
+            if (context == null) {
+                Log.error("call service context is not initialized");
+                return;
+            }
+            CallService.stop(context);
         }
 
         private void startRecord() {

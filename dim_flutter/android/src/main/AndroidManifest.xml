@@ -14,6 +14,11 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Permissions options for the `microphone` or `speech` group -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Foreground service keeps the mic accessible while the app is
+         backgrounded / the screen is locked during a voice call -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 <!--    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />-->
 
 <!--    <uses-permission android:name="android.permission.CAPTURE_AUDIO_OUTPUT" />-->
@@ -27,6 +32,13 @@
         android:requestLegacyExternalStorage="true">
 
         <service android:name="chat.dim.ui.media.MediaService" />
+
+        <!-- Voice call: keeps the process foreground so the mic stays
+             accessible while the app is backgrounded / screen locked -->
+        <service
+            android:name="chat.dim.ui.media.CallService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

@@ -402,7 +402,9 @@ class MagpieClient with Logging implements MagpieDelegate {
   /// App foreground resume / dial-accept hook: if every bridge went
   /// silent, the shared UDP socket is suspect (the network may have
   /// changed while the process was frozen) - rebind it; otherwise just
-  /// re-dial the stale links.
+  /// re-dial the stale links, then verify the rest by probing: the
+  /// heartbeat PINGs must be answered within seconds, or the socket
+  /// died while frozen - rebind (no long staleness wait needed).
   void resume() {
     if (_allBridgesStale(PipeManager.resumeStaleAfter)) {
       _rebind();
@@ -410,6 +412,18 @@ class MagpieClient with Logging implements MagpieDelegate {
     }
     _manager?.resumeBridges();
     keepAlive();
+    if (_allBridgesStale(PipeManager.heartbeatStaleAfter)) {
+      // every link was already idle over a full heartbeat at the
+      // resume: the heartbeat PINGs above must be answered within a
+      // few seconds - when none comes back, the socket died while
+      // frozen: rebind
+      Future<void>.delayed(PipeManager.verifyDelay).then((_) {
+        if (_allBridgesStale(PipeManager.verifyDelay.inSeconds)) {
+          logWarning('[magpie] no heartbeat reply after resume: rebinding');
+          _rebind().whenComplete(() => keepAlive());
+        }
+      });
+    }
   }
 
   /// Whether every bridge link has gone silent (no downlink for
@@ -421,11 +435,19 @@ class MagpieClient with Logging implements MagpieDelegate {
   /// re-dialing on the old socket never reaches the servers after the
   /// network changed while the process was frozen.
   Future<void> _rebind() async {
+    // snapshot the peers' pipelines before the wipe: their endpoints/
+    // bids describe the peers' own registrations, which survive my
+    // rebind - restore them after, or a mid-call rebind leaves the
+    // call deaf/mute until the peer's next signaling arrives (which
+    // may never: the peer's snapshot did not change, so no 'update'
+    // signaling will be pushed)
+    final peers = _manager?.snapshotPipelines();
     close();
     await bind();
     // re-register the union on the fresh manager: the old registrations
     // died with the old socket
     _manager?.connectBridges(_lastBridges);
+    _manager?.restorePipelines(peers ?? const {});
   }
 
   /// Run the links: the internal ticker calls me every [tickInterval] -
