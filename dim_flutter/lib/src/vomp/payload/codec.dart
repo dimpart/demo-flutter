@@ -108,6 +108,10 @@ class PayloadCodec {
   /// policy included): false => PCM16 goes on the wire.
   bool get sendingOpus => _opusReady && _peerOpusReady;
 
+  /// Recent downlink loss rate in [0..1] over the last 100 counters:
+  /// the room accounts every popped arrival and every gap it gives up.
+  double get lossRate => _room.lossRate;
+
   /// Try to bring up the Opus path (native library + encoders); on any
   /// failure the call survives via the PCM16 pass-through (codec='P',
   /// codec.md section 3). Idempotent.

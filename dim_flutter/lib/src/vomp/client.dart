@@ -108,6 +108,9 @@ class MagpieClient with Logging implements MagpieDelegate {
   /// reserved command value 'VoMP' (Voice over Magpie Protocol)
   static const int commandVoMP = 0x566F4D50;
 
+  /// reserved command value 'JSON' (application-level info exchange)
+  static const int commandJSON = 0x4A534F4E;
+
   /// Whether [command] is a system command consumed by the link/pipe
   /// layers (see [onPacketReceived]): the link observes every inbound
   /// packet to the delegate first, but only reliable DATA (C=0) and
@@ -363,6 +366,19 @@ class MagpieClient with Logging implements MagpieDelegate {
   /// Returns false when no pipe is ready.
   bool sendFrame(Uint8List frame, {required ID receiver}) {
     return sendPacket(frame, command: commandVoMP, receiver: receiver);
+  }
+
+  /// Send an application-level JSON info to the receiver via the
+  /// fastest pipe: fire-and-forget with the reserved 'JSON' command -
+  /// a shorthand for [sendPacket]. Returns false when no pipe is ready
+  /// or the map is not JSON-encodable.
+  bool sendJson(Map info, {required ID receiver}) {
+    final text = JSONMap.encode(info);
+    if (text == null) {
+      return false; // not JSON-encodable
+    }
+    final data = UTF8.encode(text);
+    return sendPacket(data, command: commandJSON, receiver: receiver);
   }
 
   /// Build a custom-command packet (C=1, D=0 fire-and-forget, e.g.

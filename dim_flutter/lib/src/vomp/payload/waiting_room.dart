@@ -29,6 +29,7 @@
  * ==============================================================================
  */
 import 'dart:collection';
+import 'dart:typed_data';
 
 /// A tiny ordered waiting room for packets that arrive ahead of their
 /// turn: passengers park here sorted by their counter, and depart in
@@ -66,6 +67,9 @@ class WaitingRoom<T> {
 
   final SplayTreeMap<int, T> _slots = SplayTreeMap<int, T>();
 
+  /// Loss statistics over the inbound counter sequence, fed by [pop].
+  final _LossMeter _loss = _LossMeter();
+
   /// The counter expected to depart next; 0 = unsynced (no passenger
   /// seen yet). Monotonic within the stream, advanced by [pop].
   int get next => _next;
@@ -88,6 +92,10 @@ class WaitingRoom<T> {
   /// must be given up as lost, serve the first anyway).
   bool get full => _slots.length >= capacity;
 
+  /// Recent loss rate in [0..1] over the last 100 counters of the
+  /// stream (see [_LossMeter] for the startup semantics).
+  double get lossRate => _loss.lossRate;
+
   /// Park a passenger for its turn. Returns false when the passenger is
   /// stale (counter below the cursor), a duplicate (the slot is taken),
   /// or too far ahead of the cursor (beyond [window]).
@@ -109,6 +117,7 @@ class WaitingRoom<T> {
   /// past it. The room must not be empty.
   T pop() {
     final counter = _slots.firstKey()!;
+    _loss.onPop(counter, _next);
     final T value = _slots.remove(counter) as T;
     _next = counter + 1;
     return value;
@@ -119,5 +128,51 @@ class WaitingRoom<T> {
   void clear() {
     _slots.clear();
     _next = 0;
+    _loss.reset();
+  }
+}
+
+/// Sliding loss meter over a ring of 100 counters: the room feeds it at
+/// every [WaitingRoom.pop] - the arrival itself plus the gap given up
+/// in front of the cursor - and callers read the recent rate.
+///
+/// Optimistic startup: unseen counters default to arrived, so the ring
+/// shows a mild rate while the stream is young (the first real losses
+/// show up diluted); it is exact once 100 counters have been processed.
+/// Ticks happen strictly in counter order (pop is in-order and a late
+/// passenger never reaches pop), so each slot always reflects the one
+/// counter of the current window it stands for.
+class _LossMeter {
+  static const int window = 100;
+
+  final Uint8List _ring = Uint8List(window)..fillRange(0, window, 1);
+
+  /// count of 1s currently held in the ring
+  int _arrived = window;
+
+  /// recent loss rate in [0..1] over the last [window] counters
+  double get lossRate => (window - _arrived) / window;
+
+  /// The room popped [counter] while its cursor stood at [expected]:
+  /// every skipped counter in front is given up as lost.
+  void onPop(int counter, int expected) {
+    for (int g = expected; g < counter; g++) {
+      _set(g, 0);
+    }
+    _set(counter, 1);
+  }
+
+  /// back to the optimistic all-arrived state (re-anchoring)
+  void reset() {
+    _ring.fillRange(0, window, 1);
+    _arrived = window;
+  }
+
+  void _set(int counter, int value) {
+    final idx = counter % window;
+    if (_ring[idx] != value) {
+      _ring[idx] = value;
+      _arrived += value == 1 ? 1 : -1;
+    }
   }
 }
