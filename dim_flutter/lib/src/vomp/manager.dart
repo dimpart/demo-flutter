@@ -258,6 +258,43 @@ class PipeManager with PayloadMixIn, Logging {
     }
   }
 
+  /// The app-layer watchdog saw the media path go silent (a call entering
+  /// its 'reconnecting' state): a bridge session may still look 'ready'
+  /// while its NAT mapping or server record is already gone - a network
+  /// switch keeps the local socket alive, only the source address the
+  /// server observes changes, so nothing within this layer notices before
+  /// the record times out (record_active_timeout). Re-dial every bridge
+  /// right away: the fresh handshake yields a fresh bid, which the upper
+  /// layer pushes to the peer as its new port info.
+  ///
+  /// The revival pacing is restarted here, as if the first re-dial had
+  /// just gone out - the regular ladder ([reprobeGates]) owns the rounds
+  /// after it. Call this on an edge, NOT on every tick: it would keep
+  /// pushing the next revival round away.
+  void suspectBridges() {
+    final now = DateTime.now();
+    for (var remote in _bridgeStates.keys) {
+      _lastBridgeRevive[remote] = now;
+      _bridgeReviveRounds[remote] = 1;
+      final link = _hub.getBridgeLink(remote);
+      if (link == null) {
+        logWarning('[magpie] suspect: bridge $remote has no link, dialing');
+        _connectBridge(remote); // dropped earlier: dial a fresh link
+        continue;
+      }
+      if (!link.ready) {
+        // already re-handshaking: its own budget (5 SYNs, 1s apart) plays
+        // out, the ladder above picks it up afterwards
+        logInfo('[magpie] suspect: bridge $remote still handshaking, keep its budget');
+        continue;
+      }
+      // the session looks alive, the path does not: drop it and dial fresh
+      logWarning('[magpie] suspect: bridge $remote ready but silent, redialing');
+      _hub.disconnect(remote);
+      _connectBridge(remote);
+    }
+  }
+
   /// App foreground resume: the NAT mappings may have expired and the
   /// server records aged out while backgrounded - the media path is
   /// unknown until a fresh packet proves it alive. Re-dial every bridge
@@ -545,6 +582,9 @@ class PipeManager with PayloadMixIn, Logging {
     }
     final senders = _resolveOwners(link, packet);
     if (packet.command == Command.PONG) {
+      // if (link is DirectLink) {
+      //   return senders; // TEST: direct stays unmeasured - it ranks bottom
+      // }
       if (!_speedo.onPongReceived(packet, link)) {
         _logPong('ignored (no start_time)', link);
       } else if (senders == null || senders.isEmpty) {

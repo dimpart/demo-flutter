@@ -68,6 +68,12 @@ abstract class ThemeColors {
   Color get pageMessageBackgroundColor;
 
   //
+  //  Voice/Video Call Record
+  //
+  Color get callRecordColor;
+  Color get callRecordBackgroundColor;
+
+  //
   //  Playlist
   //
   Color get playlistBackgroundColor;
@@ -219,6 +225,15 @@ class _LightThemeColors extends ThemeColors {
   Color get pageMessageColor => CupertinoColors.black;
 
   //
+  //  Voice/Video Call Record
+  //
+  @override
+  Color get callRecordBackgroundColor => CupertinoColors.white;
+
+  @override
+  Color get callRecordColor => CupertinoColors.black;
+
+  //
   //  Playlist
   //
   @override
@@ -338,6 +353,15 @@ class _DarkThemeColors extends ThemeColors {
 
   @override
   Color get pageMessageColor => CupertinoColors.white;
+
+  //
+  //  Voice/Video Call Record
+  //
+  @override
+  Color get callRecordBackgroundColor => CupertinoColors.systemFill;
+
+  @override
+  Color get callRecordColor => CupertinoColors.white;
 
   //
   //  Playlist

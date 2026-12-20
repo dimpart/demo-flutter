@@ -169,6 +169,19 @@ class MagpieClient with Logging implements MagpieDelegate {
 
   String? _lastSelf;
 
+  /// Rate limiters for the datagram diagnostics: a dead socket fails every
+  /// single datagram, the fact matters, the count does not.
+  DateTime? _lastSendFailLog;
+  DateTime? _lastRecvLog;
+
+  /// Media-path counters (cumulative since the last bind): how many 'VoMP'
+  /// frames went out, how many found no ready pipe, how many came back.
+  /// The app's recovery watchdog prints the deltas - "sent but nothing
+  /// received" and "nothing sent" are two different bugs.
+  int framesSent = 0;
+  int framesDropped = 0;
+  int framesReceived = 0;
+
   /// whether bind() has bound the shared socket
   bool get ready => _hub != null;
 
@@ -275,6 +288,18 @@ class MagpieClient with Logging implements MagpieDelegate {
     _manager?.connectBridges(servers);
   }
 
+  /// The upper layer saw the data path go silent (a call entering its
+  /// 'reconnecting' state): the bridge sessions may still look ready while
+  /// their NAT mappings or server records are dead - a network switch keeps
+  /// the local socket alive, only the address the server observes changes.
+  /// Re-dial them at once so a fresh bid is ready before the call gives up;
+  /// the manager's revival ladder paces the rounds afterwards.
+  ///
+  /// Call this on an edge only (e.g. once per 'reconnecting' entry).
+  void suspectBridges() {
+    _manager?.suspectBridges();
+  }
+
   /// Register the peer's port info (from its 'dial'/'accept' signaling):
   /// dial every bridge server and every direct endpoint listed there.
   /// Both lists are deduped by endpoint; existing links are reused.
@@ -365,7 +390,14 @@ class MagpieClient with Logging implements MagpieDelegate {
   /// shorthand for [sendPacket] with [commandVoMP].
   /// Returns false when no pipe is ready.
   bool sendFrame(Uint8List frame, {required ID receiver}) {
-    return sendPacket(frame, command: commandVoMP, receiver: receiver);
+    bool ok = sendPacket(frame, command: commandVoMP, receiver: receiver);
+    // media-path counters: 'dropped' means no ready pipe at all, which a
+    // stalled recovery shows in one line (see the app's recovery watchdog)
+    framesSent += 1;
+    if (!ok) {
+      framesDropped += 1;
+    }
+    return ok;
   }
 
   /// Send an application-level JSON info to the receiver via the
@@ -490,6 +522,9 @@ class MagpieClient with Logging implements MagpieDelegate {
     if (_lastSelf != null && _lastSelf == snapshot) {
       return;
     }
+    // the bid/address I register with is the peer's idea of where to reach
+    // me: every change here must reach the peer as a fresh 'update'
+    logInfo('[magpie] self changed: ${_lastSelf ?? '(none)'} => $snapshot');
     _lastSelf = snapshot;
     delegate?.onSelfUpdated();
   }
@@ -516,7 +551,19 @@ class MagpieClient with Logging implements MagpieDelegate {
       return; // stale (bid migrated), foreign, or server-origin packet
     }
     if (_isSystemCommand(packet.command)) {
-      return; // link/pipe control: consumed internally already
+      // link/pipe control: consumed internally already. Still worth one log
+      // every few seconds: it is the only proof the socket still RECEIVES
+      // (a link/pipe repair is invisible above this layer otherwise)
+      final now = DateTime.now();
+      final last = _lastRecvLog;
+      if (last == null || now.difference(last).inSeconds >= 5) {
+        _lastRecvLog = now;
+        logInfo('[magpie] rx control cmd=${packet.command} from=${link.remoteAddress}');
+      }
+      return;
+    }
+    if (packet.command == commandVoMP) {
+      framesReceived += 1;
     }
     _inboundDirect = link is! BridgeLink;
     for (var sender in senders) {
@@ -532,7 +579,15 @@ class MagpieClient with Logging implements MagpieDelegate {
 
   @override
   void onPacketFailed(Magpie packet, MagPipe? pipe, MagLink link) {
-    // count only; the pipe ranking drops failing paths via rtt anyway
+    // count only; the pipe ranking drops failing paths via rtt anyway.
+    // Logged (rate limited): a send that the OS refuses means the socket or
+    // its route is gone, which no handshake retry can fix by itself.
+    final now = DateTime.now();
+    final last = _lastSendFailLog;
+    if (last == null || now.difference(last).inSeconds >= 5) {
+      _lastSendFailLog = now;
+      logWarning('[magpie] tx failed cmd=${packet.command} to=${link.remoteAddress}');
+    }
   }
 
   @override
