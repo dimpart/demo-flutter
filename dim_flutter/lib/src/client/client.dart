@@ -3,7 +3,6 @@ import 'dart:ui';
 import 'package:get/get.dart';
 
 import 'package:dim_client/ok.dart';
-import 'package:dim_client/sdk.dart';
 import 'package:dim_client/common.dart';
 import 'package:dim_client/client.dart';
 import 'package:dim_client/ws.dart' hide Processor;
@@ -11,6 +10,7 @@ import 'package:dim_client/ws.dart' hide Processor;
 import '../common/constants.dart';
 import '../models/station.dart';
 import '../network/neighbor.dart';
+import '../utils/host.dart';
 import 'compat/sys.dart';
 
 import 'messenger.dart';
@@ -53,10 +53,10 @@ class Client extends Terminal {
       return null;
     }
     logWarning('connecting to station: $station');
-    // return await connect('192.168.31.152', 9394);
-    // return await connect('170.106.141.194', 9394);
-    // return await connect('129.226.12.4', 9394);
-    return await connect(station.host, station.port);
+    // the rows written by an older version may carry a non-canonical host
+    // (bare IPv6, uppercase domain): the transport builds the WebSocket URI
+    // by plain concatenation, so hand over the authority form
+    return await connect(HostUtils.toAuthority(station.host), station.port);
   }
 
   // @override

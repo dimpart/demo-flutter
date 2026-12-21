@@ -33,10 +33,10 @@ import 'dart:typed_data';
 import 'package:dim_client/common.dart';
 import 'package:dim_client/ok.dart';
 import 'package:dim_client/ws.dart';
-import 'package:dim_client/sdk.dart';
 
 import '../common/constants.dart';
 import '../models/station.dart';
+import '../utils/host.dart';
 import '../client/shared.dart';
 
 import 'station_speed.dart';
@@ -119,9 +119,13 @@ class VelocityMeter with Logging {
     }
     logInfo('connecting to $host:$port ...');
     // _startTime = Time.currentTimeSeconds;
-    Uri url = Uri.parse('ws://$host:$port/');
-    WebSocketConnector socket = WebSocketConnector(url);
+    WebSocketConnector socket;
     try {
+      // an IPv6 literal must be bracketed in the authority, see HostUtils;
+      // a row written by an older version may still be malformed, and the
+      // URI parser throws on that - fail this station, not the whole test
+      Uri url = Uri.parse('ws://${HostUtils.toAuthority(host)}:$port/');
+      socket = WebSocketConnector(url);
       bool ok = await socket.connect();
       if (!ok) {
         logError('failed to connect url: $url');

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dim_client/sdk.dart';
 import 'package:dim_client/ok.dart';
 import 'package:dim_client/ok.dart' as lnc;
@@ -145,8 +147,9 @@ void _initWithConfig(Config config) {
   ftp.initWithConfig(config);
   // re-dial the magpie bridges with the fresh 'magpie-bridges' list
   // (takes effect for the local cache, the assets, and the copy
-  // downloaded from the network as well)
-  MagpieClient.instance.connectBridges(config.bridges);
+  // downloaded from the network as well); a domain name is resolved
+  // asynchronously, so the dial is not awaited here
+  unawaited(MagpieClient.instance.connectBridges(config.bridges));
 }
 
 

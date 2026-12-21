@@ -1,9 +1,9 @@
 
 import 'package:dim_client/ok.dart';
-import 'package:dim_client/sdk.dart';
 import 'package:dim_client/common.dart';
 
 import '../common/constants.dart';
+import '../utils/host.dart';
 import 'helper/sqlite.dart';
 import 'helper/task.dart';
 
@@ -41,7 +41,7 @@ class _StationTable extends DataTableHandler<StationInfo> {
     // add new record
     List values = [
       provider.toString(),
-      host,
+      HostUtils.normalize(host),
       port,
       chosen,
     ];

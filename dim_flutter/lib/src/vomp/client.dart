@@ -39,6 +39,7 @@ import 'package:magpipe/magpipe.dart';
 
 import 'manager.dart';
 import 'pipeline.dart';
+import '../utils/host.dart';
 
 /// Observer for the application layer.
 abstract interface class MagpieClientDelegate {
@@ -155,6 +156,12 @@ class MagpieClient with Logging implements MagpieDelegate {
   /// re-registered after a socket rebind
   final Set<SocketAddress> _lastBridges = {};
 
+  /// the raw bridge entries (a host may be a domain name) keyed by
+  /// 'host:port': kept so that a rebind re-resolves them rather than
+  /// re-registering the IP resolved at launch - the name may point
+  /// elsewhere by then, or may have failed to resolve on a cold start
+  final Map<String, Map> _bridgeSources = {};
+
   /// per did reliable-data serial number
   final Map<ID, int> _sn = {};
 
@@ -219,6 +226,12 @@ class MagpieClient with Logging implements MagpieDelegate {
     _manager = PipeManager(hub: hub, onPipelinesReady: (did) {
       delegate?.onPipelinesReady(did);
     });
+    // re-register the known bridges on the fresh manager: the old
+    // registrations died with the old socket, and connectBridges() may have
+    // run before this bind (my bridges are dialed on a later bind as well)
+    if (_lastBridges.isNotEmpty) {
+      _manager?.connectBridges(_lastBridges);
+    }
     _timer = Timer.periodic(tickInterval, (_) => keepAlive());
   }
 
@@ -260,31 +273,51 @@ class MagpieClient with Logging implements MagpieDelegate {
   /// peers' signaling): dial each of them so that myBridges / mySockets
   /// carry the port info for the first dial. Idempotent per endpoint.
   /// Call after [bind].
-  void connectBridges(Iterable bridges) {
-    List<SocketAddress> servers = [];
-    SocketAddress s;
+  ///
+  /// A bridge may be configured as 'IP:port' (IPv4 or IPv6) or as
+  /// 'domain:port'; a domain name is resolved here, because the UDP layer
+  /// below only accepts [InternetAddress]. The resolution is asynchronous,
+  /// so the dial is scheduled and does not block the caller.
+  Future<void> connectBridges(Iterable bridges) async {
+    final servers = <SocketAddress>[];
     for (var item in bridges) {
       if (item is Map) {
         var host = item['host'];
-        var port = item['port'];
-        if (host == null || port == null) {
-          assert(false, 'magpie bridge error: $item');
+        var port = HostUtils.parsePort(item['port']);
+        if (host is! String || port == null) {
+          // an out-of-range port makes socket.send() throw an ArgumentError,
+          // which is not a SocketException and would break this loop
+          logError('[magpie] invalid magpie bridge: $item');
           continue;
         }
-        s = (host: InternetAddress(host.toString()), port: port);
+        // keep the raw entry for a later re-bind (re-resolve), keyed by the
+        // canonical form so that 'Example.com:9527' and 'example.com:9527'
+        // do not pile up as two sources
+        _bridgeSources[HostUtils.format(host, port)] = item;
+        // a domain name may carry several A records: dial every one of them,
+        // the more usable bridges the better the path optimization
+        final addresses = await HostUtils.resolveAll(host);
+        if (addresses.isEmpty) {
+          logError('[magpie] cannot resolve magpie bridge to IPv4: $item');
+          continue;
+        }
+        final endpoints = {
+          for (var address in addresses) (host: address, port: port)
+        };
+        servers.addAll(endpoints);
+        // accumulate as a union (never replace): the config bridges and
+        // the peers' announced bridges pile up here, so a socket rebind
+        // (rebind()) re-registers on all of them
+        _lastBridges.addAll(endpoints);
       } else if (item is SocketAddress) {
-        s = item;
+        servers.add(item);
+        _lastBridges.add(item);
       } else {
         assert(item == null, 'magpie bridge error: $item');
         continue;
       }
-      servers.add(s);
-      // accumulate as a union (never replace): the config bridges and
-      // the peers' announced bridges pile up here, so a socket rebind
-      // (rebind()) re-registers on all of them
-      _lastBridges.add(s);
     }
-    logWarning('[magpie] trying to connect magpie-bridges: $bridges');
+    logWarning('[magpie] trying to connect magpie-bridges: $servers');
     _manager?.connectBridges(servers);
   }
 
@@ -455,8 +488,14 @@ class MagpieClient with Logging implements MagpieDelegate {
   /// died while frozen - rebind (no long staleness wait needed).
   void resume() {
     if (_allBridgesStale(PipeManager.resumeStaleAfter)) {
-      _rebind();
+      _rebind();          // already re-resolves the sources
       return;
+    }
+    // re-resolve the configured bridges before re-dialing them: the DNS
+    // record may have changed while the app was in background, or may have
+    // failed to resolve when the app was launched without network
+    if (_bridgeSources.isNotEmpty) {
+      unawaited(connectBridges(_bridgeSources.values.toList()));
     }
     _manager?.resumeBridges();
     keepAlive();
@@ -491,11 +530,17 @@ class MagpieClient with Logging implements MagpieDelegate {
     // signaling will be pushed)
     final peers = _manager?.snapshotPipelines();
     close();
+    // bind() re-registers the union of my bridges on the fresh manager
     await bind();
-    // re-register the union on the fresh manager: the old registrations
-    // died with the old socket
-    _manager?.connectBridges(_lastBridges);
     _manager?.restorePipelines(peers ?? const {});
+    // then re-resolve the raw sources: a domain name may point elsewhere
+    // now, or may have failed to resolve at launch (no network yet). The
+    // lookups run in the background so a slow DNS never delays the restore
+    // above (a mid-call rebind must not stay deaf any longer than needed);
+    // registering an already-known endpoint is idempotent
+    if (_bridgeSources.isNotEmpty) {
+      unawaited(connectBridges(_bridgeSources.values.toList()));
+    }
   }
 
   /// Run the links: the internal ticker calls me every [tickInterval] -

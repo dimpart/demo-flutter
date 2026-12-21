@@ -1,5 +1,5 @@
-library dim_flutter;
 
+export 'utils/host.dart';
 export 'utils/html.dart';
 export 'utils/keyboard.dart';
 export 'utils/syntax.dart';

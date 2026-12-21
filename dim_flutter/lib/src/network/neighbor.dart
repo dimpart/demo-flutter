@@ -1,10 +1,10 @@
 import 'package:dim_client/ok.dart';
-import 'package:dim_client/sdk.dart';
 import 'package:dim_client/common.dart';
 
 import '../client/shared.dart';
 import '../models/config.dart';
 import '../models/station.dart';
+import '../utils/host.dart';
 
 /// get nearest station, chosen provider first
 Future<NeighborInfo?> getNeighborStation() async {
@@ -55,7 +55,7 @@ Future<bool> _updateStations(SessionDBI database) async {
   // 1. get stations from config
   Config config = Config();
   ID? pid = config.provider;
-  List stations = config.stations;
+  List<Map> stations = config.stations;
   if (pid == null || stations.isEmpty) {
     assert(false, 'config error: $config');
     return false;
@@ -92,15 +92,24 @@ Future<bool> _updateStations(SessionDBI database) async {
 
   // 3. check neighbor stations
   List<StationInfo> currentStations = await database.allStations(provider: pid);
-  String? host;
-  int? port;
   for (Map item in stations) {
-    host = item['host'];
-    port = item['port'];
-    if (host == null) {
+    Object? value = item['host'];
+    if (value is! String) {
+      Log.warning('station host error: $item');
       continue;
-    } else {
-      port ??= 9394;
+    }
+    // canonical form: an IPv6 literal keeps its brackets, a domain name is
+    // lowercased and its trailing root dot removed, so that the same endpoint
+    // written differently is not treated as two stations
+    String host = HostUtils.normalize(value);
+    int? port = HostUtils.parsePort(item['port'] ?? 9394);
+    if (port == null) {
+      Log.warning('station port error: $item');
+      continue;
+    }
+    if (host.isEmpty || !HostUtils.isValid(host)) {
+      Log.warning('station host error: $item');
+      continue;
     }
     if (_stationExists(host, port, currentStations)) {
       Log.debug('station exists: $item');
@@ -117,8 +126,11 @@ Future<bool> _updateStations(SessionDBI database) async {
 }
 
 bool _stationExists(String host, int port, List<StationInfo> stations) {
+  String key = HostUtils.format(host, port);
   for (var item in stations) {
-    if (item.host == host && item.port == port) {
+    // compare in canonical form: the rows written by an older version may
+    // carry a non-canonical host ('Example.com', 'example.com.', bare IPv6)
+    if (HostUtils.format(item.host, item.port) == key) {
       return true;
     }
   }

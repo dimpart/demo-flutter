@@ -33,6 +33,27 @@ import 'dart:io';
 import 'package:dim_client/common.dart' show ID;
 import 'package:magpipe/magpipe.dart';
 
+import '../utils/host.dart';
+
+/// Decode one entry of the peer's pipeline lists.
+///
+/// The lists come from untrusted signaling: a JSON string that is not an
+/// object, a malformed string, or a non-string 'host' must never throw
+/// into the signaling handler - the entry is simply dropped.
+Map? _decodeEntry(Object? obj) {
+  if (obj is Map) {
+    return obj;
+  } else if (obj is! String) {
+    return null;
+  }
+  try {
+    final info = JSONMap.decode(obj);
+    return info is Map ? info : null;
+  } catch (e) {
+    return null;
+  }
+}
+
 /// Entry of the 'magpie-bridges' list: where the peer is registered.
 ///
 /// ```json
@@ -52,20 +73,15 @@ class BridgeEntry {
   /// Parse from a map or a JSON string; returns null on malformed input
   /// (the lists come from untrusted signaling, never throw).
   static BridgeEntry? parse(Object? obj) {
-    Map? info;
-    if (obj is Map) {
-      info = obj;
-    } else if (obj is String) {
-      info = JSONMap.decode(obj);
-    }
-    final host = InternetAddress.tryParse(info?['host'] as String? ?? '');
-    final port = info?['port'];
+    final info = _decodeEntry(obj);
+    final host = info?['host'];
+    final port = HostUtils.parsePort(info?['port']);
     final bid = info?['bid'];
-    if (host == null || port is! int || bid is! int ||
-        port <= 0 || port > 0xFFFF || bid <= 0) {
+    final address = HostUtils.parseIPv4(host);
+    if (address == null || port == null || bid is! int || bid <= 0) {
       return null;
     }
-    return BridgeEntry(host: host, port: port, bid: bid);
+    return BridgeEntry(host: address, port: port, bid: bid);
   }
 
   Map toJson() => {'host': host.address, 'port': port, 'bid': bid};
@@ -91,18 +107,14 @@ class SocketEntry {
   /// Parse from a map or a JSON string; returns null on malformed input
   /// (the lists come from untrusted signaling, never throw).
   static SocketEntry? parse(Object? obj) {
-    Map? info;
-    if (obj is Map) {
-      info = obj;
-    } else if (obj is String) {
-      info = JSONMap.decode(obj);
-    }
-    final host = InternetAddress.tryParse(info?['host'] as String? ?? '');
-    final port = info?['port'];
-    if (host == null || port is! int || port <= 0 || port > 0xFFFF) {
+    final info = _decodeEntry(obj);
+    final host = info?['host'];
+    final port = HostUtils.parsePort(info?['port']);
+    final address = HostUtils.parseIPv4(host);
+    if (address == null || port == null) {
       return null;
     }
-    return SocketEntry(host: host, port: port);
+    return SocketEntry(host: address, port: port);
   }
 
   Map toJson() => {'host': host.address, 'port': port};

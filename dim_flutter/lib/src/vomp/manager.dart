@@ -35,6 +35,7 @@ import 'package:dim_client/common.dart' show ID;
 import 'package:lnc/log.dart';
 import 'package:magpipe/magpipe.dart';
 
+import '../utils/host.dart';
 import 'pipeline.dart';
 import 'speedometer.dart';
 
@@ -930,15 +931,15 @@ class PipeManager with PayloadMixIn, Logging {
     if (i < 0) {
       return null;
     }
-    final port = int.tryParse(observed.substring(i + 1));
-    if (port == null || port <= 0 || port > 0xFFFF) {
+    final port = HostUtils.parsePort(int.tryParse(observed.substring(i + 1)));
+    if (port == null) {
       return null;
     }
     var host = observed.substring(0, i);
     if (host.startsWith('[') && host.endsWith(']')) {
       host = host.substring(1, host.length - 1);
     }
-    final addr = InternetAddress.tryParse(host);
+    final addr = HostUtils.parseIPv4(host);
     if (addr == null) {
       return null;
     }

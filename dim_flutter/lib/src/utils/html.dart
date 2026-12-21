@@ -36,6 +36,7 @@ import 'package:dim_client/ok.dart';
 import 'package:dim_client/common.dart';
 
 import '../widgets/browser.dart';
+import 'host.dart';
 
 
 abstract class HtmlUri {
@@ -123,27 +124,13 @@ abstract class HtmlUri {
 
 abstract class DomainNameServer {
 
-  static final _domain = RegExp(r'^([a-z0-9]+(-[a-z0-9]+)*\.)+[a-z]{2,}$');
+  static bool isDomainName(String text) => HostUtils.isDomainName(text);
 
-  static final _address = RegExp(r'^(\d{1,3}\.){3}\d{1,3}$');
+  /// IPv4 or IPv6 literal
+  static bool isIPAddress(String text) => HostUtils.isIP(text);
 
-  static bool isDomainName(String text) => _domain.hasMatch(text);
+  static bool isIPv4(String text) => HostUtils.isIPv4(text);
 
-  static bool isIPAddress(String text) {
-    if (!_address.hasMatch(text)) {
-      return false;
-    }
-    var array = text.split('.');
-    if (array.length != 4) {
-      return false;
-    }
-    for (var item in array) {
-      var num = int.tryParse(item);
-      if (num == null || num < 0 || num > 255) {
-        return false;
-      }
-    }
-    return true;
-  }
+  static bool isIPv6(String text) => HostUtils.isIPv6(text);
 
 }
