@@ -9,12 +9,18 @@ import 'package:dim_flutter/src/dim_vomp.dart';
 /// {config(5) | s(1) | c(2)}, the s bit marks stereo), so the TOC checks
 /// of the codec are exercised too.
 class FakeOpusGateway implements OpusGateway {
-  FakeOpusGateway({int? toc, this.oversized = false, this.fail = false})
+  FakeOpusGateway({int? toc, this.oversized = false, this.fail = false,
+      this.sampleRate = 16000, this.channels = 1})
       : toc = toc ?? 0x00;
 
   int toc;
   bool oversized;
   bool fail;
+  final int sampleRate;
+  final int channels;
+
+  /// how many times [conceal] was called (PLC frames requested)
+  int concealCalls = 0;
 
   @override
   Uint8List? encode(Int16List pcm) {
@@ -44,6 +50,17 @@ class FakeOpusGateway implements OpusGateway {
       samples[i] = view.getInt16(1 + i * 2, Endian.little);
     }
     return samples;
+  }
+
+  @override
+  Int16List? conceal() {
+    concealCalls += 1;
+    if (fail) {
+      return null;
+    }
+    // distinctive marker samples: never equal to the encoded PCM payload
+    final count = sampleRate * 20 ~/ 1000 * channels;
+    return Int16List(count)..fillRange(0, count, 0x2222);
   }
 
   @override
@@ -338,6 +355,84 @@ void main() {
     expect(rx.dequeueFrame(), isNotNull);
     expect(rx.dequeueFrame(), isNotNull);
     expect(rx.dequeueFrame(), isNull);
+  });
+
+  test('PLC: a lost Opus frame is concealed before the arrived frame',
+      () async {
+    final txGateway = FakeOpusGateway(sampleRate: 16000, channels: 1);
+    final rxGateway = FakeOpusGateway(sampleRate: 16000, channels: 1);
+    final tx = _codec(localId: initiator,
+        factory: ({required int sampleRate, required int channels}) => txGateway);
+    expect(await tx.init(), isTrue);
+    final pcm = _pcm(16000, 1);
+    final payloads = <Uint8List>[];
+    for (var i = 0; i < 6; ++i) {
+      payloads.add(tx.encodeFrame(VoiceFrame(
+        pcm: pcm, sampleRate: 16000, channels: 1,
+        senderId: initiator, time: DateTime.now(),
+      ))!);
+    }
+
+    final rx = _codec(localId: receiver,
+        factory: ({required int sampleRate, required int channels}) => rxGateway);
+    await rx.init();
+    // counter 1 anchors the stream
+    expect(rx.decodeFrame(payloads[0]), isNotNull);
+    // counter 2 is lost: 3, 4, 5 park and wait
+    expect(rx.decodeFrame(payloads[2]), isNull);
+    expect(rx.decodeFrame(payloads[3]), isNull);
+    expect(rx.decodeFrame(payloads[4]), isNull);
+    // counter 6 fills the room: the gap (2) is concealed first
+    final concealed = rx.decodeFrame(payloads[5]);
+    expect(concealed, isNotNull);
+    expect(rxGateway.concealCalls, 1);
+    final concealedPcm = PayloadFormat.int16ToPcm(
+        Int16List(320)..fillRange(0, 320, 0x2222));
+    expect(concealed!.pcm, equals(concealedPcm));
+
+    // then the arrived frame 3 and the parked 4, 5, 6 follow without gaps
+    for (var i = 0; i < 4; ++i) {
+      final frame = rx.dequeueFrame();
+      expect(frame, isNotNull);
+      expect(frame!.pcm, equals(pcm));
+    }
+    expect(rx.dequeueFrame(), isNull);
+    expect(rxGateway.concealCalls, 1);
+  });
+
+  test('PLC: a long gap conceals at most 4 frames', () async {
+    final txGateway = FakeOpusGateway(sampleRate: 16000, channels: 1);
+    final rxGateway = FakeOpusGateway(sampleRate: 16000, channels: 1);
+    final tx = _codec(localId: initiator,
+        factory: ({required int sampleRate, required int channels}) => txGateway);
+    expect(await tx.init(), isTrue);
+    final pcm = _pcm(16000, 1);
+    final payloads = <Uint8List>[];
+    for (var i = 0; i < 10; ++i) {
+      payloads.add(tx.encodeFrame(VoiceFrame(
+        pcm: pcm, sampleRate: 16000, channels: 1,
+        senderId: initiator, time: DateTime.now(),
+      ))!);
+    }
+
+    final rx = _codec(localId: receiver,
+        factory: ({required int sampleRate, required int channels}) => rxGateway);
+    await rx.init();
+    // counter 1 anchors; counters 2..6 are lost (gap = 5)
+    expect(rx.decodeFrame(payloads[0]), isNotNull);
+    expect(rx.decodeFrame(payloads[6]), isNull); // 7 parks
+    expect(rx.decodeFrame(payloads[7]), isNull); // 8 parks
+    expect(rx.decodeFrame(payloads[8]), isNull); // 9 parks
+    // counter 10 fills the room: 4 concealed frames then frame 7
+    expect(rx.decodeFrame(payloads[9]), isNotNull);
+    expect(rxGateway.concealCalls, 4);
+    var frames = 1; // first concealed frame already returned above
+    while (rx.dequeueFrame() != null) {
+      frames += 1;
+    }
+    // 4 concealed + 7, 8, 9, 10 = 8 frames
+    expect(frames, 8);
+    expect(rxGateway.concealCalls, 4);
   });
 
   test('GCM tag: any tampered byte drops the packet', () async {

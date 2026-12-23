@@ -29,6 +29,7 @@
  * ==============================================================================
  */
 import 'dart:async';
+import 'dart:collection';
 import 'dart:typed_data';
 
 import 'package:magpipe/magpipe.dart';
@@ -94,6 +95,15 @@ class PayloadCodec {
   /// its cursor is stale by definition
   final WaitingRoom<Uint8List> _room = WaitingRoom(capacity: 4);
 
+  /// decoded frames ready for delivery, in counter order: the PLC frames
+  /// of a gap come before the arrived frame that closed it
+  final Queue<VoiceFrame> _outbox = Queue<VoiceFrame>();
+
+  /// max number of missing frames to conceal with PLC: libopus PLC fades
+  /// after a few frames, and a long burst of synthetic frames would
+  /// inflate the jitter buffer
+  static const int _maxConcealFrames = 4;
+
   /// called with a short reason string for every dropped inbound packet
   /// (protocol.md section 2.6: 'drop and record')
   void Function(String reason)? onDrop;
@@ -151,6 +161,7 @@ class PayloadCodec {
     }
     _decoders.clear();
     _room.clear();
+    _outbox.clear();
   }
 
   //
@@ -233,6 +244,8 @@ class PayloadCodec {
   /// the waiting room at its nonce counter, and departs when its turn
   /// comes up - either it is the next in line, or the room is full and
   /// the gap in front is given up as lost (protocol.md section 2.6).
+  /// When an Opus gap is given up, the missing frames are concealed by
+  /// the decoder (PLC) and served before the arrived frame.
   /// Returns null while waiting, or when the packet is stale/duplicate.
   VoiceFrame? decodeFrame(Uint8List payload) {
     // cheap ordering pre-checks: the nonce must be extractable, and my
@@ -253,26 +266,37 @@ class PayloadCodec {
     if (!_room.due && !_room.full) {
       return null;
     }
-    return _decodeFramePayload(_room.pop());
+    if (_outbox.isEmpty) {
+      _decodeNext();
+    }
+    return _outbox.isNotEmpty ? _outbox.removeFirst() : null;
   }
 
   /// The drain valve: serves the room's in-order passengers one by one
   /// when the player is hungry. Stops at the first gap - the missing
   /// predecessors are still awaited (they may yet arrive).
   VoiceFrame? dequeueFrame() {
-    while (_room.due) {
-      final frame = _decodeFramePayload(_room.pop());
-      if (frame != null) {
-        return frame;
-      }
-      // undecodable passenger: consumed, keep draining the room
+    while (_outbox.isEmpty && _room.due) {
+      _decodeNext();
     }
-    return null;
+    return _outbox.isNotEmpty ? _outbox.removeFirst() : null;
   }
 
-  /// Validate (protocol.md section 2.6) -> decrypt -> decode -> the frame;
-  /// null = the packet failed a check and was dropped.
-  VoiceFrame? _decodeFramePayload(Uint8List payload) {
+  /// Pop the first passenger from the room and queue its decoded frames
+  /// (PLC frames for any gap in front, then the arrived frame).
+  void _decodeNext() {
+    final payload = _room.pop();
+    final frames = _decodeFramePayload(payload, _room.lastGap);
+    if (frames != null) {
+      _outbox.addAll(frames);
+    }
+  }
+
+  /// Validate (protocol.md section 2.6) -> decrypt -> decode -> the frames;
+  /// the frames are the PLC frames for the [gap] skipped counters (Opus
+  /// only) followed by the arrived frame; null = the packet failed a check
+  /// and was dropped.
+  List<VoiceFrame>? _decodeFramePayload(Uint8List payload, int gap) {
     // 1. length at least 32 bytes
     if (payload.length < PayloadFormat.minPayloadLength) {
       return _drop('too-short');
@@ -325,16 +349,19 @@ class PayloadCodec {
     }
     if (plaintext.isEmpty) {
       // KEEPALIVE: no TOC, no samples, just the restored parameters
-      return VoiceFrame(
-        pcm: Uint8List(0),
-        sampleRate: rate * 4000,
-        channels: category + 1,
-        senderId: senderId,
-        time: time,
-      );
+      return <VoiceFrame>[
+        VoiceFrame(
+          pcm: Uint8List(0),
+          sampleRate: rate * 4000,
+          channels: category + 1,
+          senderId: senderId,
+          time: time,
+        ),
+      ];
     }
     final sampleRate = rate * 4000;
     final channels = category + 1; // 0 = mono, 1 = stereo
+    final frames = <VoiceFrame>[];
     if (codec == PayloadFormat.codecOpus) {
       final gateway = _decoderFor(rate, category);
       if (gateway == null) {
@@ -348,29 +375,47 @@ class PayloadCodec {
             ', toc-stereo=${PayloadFormat.tocIsStereo(toc)}'
             ', aad-channels=$channels)');
       }
+      // conceal the missing frames (PLC) before decoding the arrived one:
+      // the decoder state must advance through the gap in order
+      final missing = gap > _maxConcealFrames ? _maxConcealFrames : gap;
+      for (var i = 0; i < missing; ++i) {
+        final concealed = gateway.conceal();
+        if (concealed == null) {
+          break; // PLC failed: skip the rest of the gap
+        }
+        frames.add(VoiceFrame(
+          pcm: PayloadFormat.int16ToPcm(concealed),
+          sampleRate: sampleRate,
+          channels: channels,
+          senderId: senderId,
+          time: time,
+        ));
+      }
       final samples = gateway.decode(plaintext);
       if (samples == null) {
         return _drop('opus-decode');
       }
-      return VoiceFrame(
+      frames.add(VoiceFrame(
         pcm: PayloadFormat.int16ToPcm(samples),
         sampleRate: sampleRate,
         channels: channels,
         senderId: senderId,
         time: time,
-      );
+      ));
+      return frames;
     }
     // PCM16 pass-through: fixed 20ms framing (protocol.md 2.3)
     if (plaintext.length != PayloadFormat.pcmFrameBytes(sampleRate, channels)) {
       return _drop('pcm-frame-size');
     }
-    return VoiceFrame(
+    frames.add(VoiceFrame(
       pcm: plaintext,
       sampleRate: sampleRate,
       channels: channels,
       senderId: senderId,
       time: time,
-    );
+    ));
+    return frames;
   }
 
   //
@@ -390,7 +435,7 @@ class PayloadCodec {
     return gateway;
   }
 
-  // 'Null' (not 'void') so both frame types can 'return _drop(...)'.
+  // 'Null' (not 'void') so every frame type can 'return _drop(...)'.
   // ignore: prefer_void_to_null
   Null _drop(String reason) {
     onDrop?.call(reason);

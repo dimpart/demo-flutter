@@ -75,6 +75,11 @@ class WaitingRoom<T> {
   int get next => _next;
   int _next = 0;
 
+  /// How many counters in front of the last popped passenger were given
+  /// up as lost (0 when the departure was contiguous).
+  int get lastGap => _lastGap;
+  int _lastGap = 0;
+
   /// Whether the room holds no passenger at all.
   bool get isEmpty => _slots.isEmpty;
 
@@ -114,9 +119,11 @@ class WaitingRoom<T> {
   }
 
   /// Remove the first passenger from the room and advance the cursor
-  /// past it. The room must not be empty.
+  /// past it (the gap in front is exposed by [lastGap]).
+  /// The room must not be empty.
   T pop() {
     final counter = _slots.firstKey()!;
+    _lastGap = counter > _next ? counter - _next : 0;
     _loss.onPop(counter, _next);
     final T value = _slots.remove(counter) as T;
     _next = counter + 1;
@@ -128,6 +135,7 @@ class WaitingRoom<T> {
   void clear() {
     _slots.clear();
     _next = 0;
+    _lastGap = 0;
     _loss.reset();
   }
 }

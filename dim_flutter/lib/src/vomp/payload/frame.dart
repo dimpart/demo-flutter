@@ -83,6 +83,10 @@ abstract interface class OpusGateway {
   /// Decode one Opus packet into s16le samples; null on failure.
   Int16List? decode(Uint8List packet);
 
+  /// Conceal one lost 20ms frame (Packet Loss Concealment) from the
+  /// decoder state into s16le samples; null on failure.
+  Int16List? conceal();
+
   /// Release the native handles (idempotent).
   void destroy();
 }
@@ -136,17 +140,18 @@ OpusGateway? createNativeOpusGateway({required int sampleRate, required int chan
       sampleRate: sampleRate,
       channels: channels,
     );
-    return _SimpleOpusGateway(encoder, decoder);
+    return _SimpleOpusGateway(encoder, decoder, sampleRate);
   } catch (error) {
     return null;
   }
 }
 
 class _SimpleOpusGateway implements OpusGateway {
-  _SimpleOpusGateway(this._encoder, this._decoder);
+  _SimpleOpusGateway(this._encoder, this._decoder, this._sampleRate);
 
   final opus.SimpleOpusEncoder _encoder;
   final opus.SimpleOpusDecoder _decoder;
+  final int _sampleRate;
 
   @override
   Uint8List? encode(Int16List pcm) {
@@ -161,6 +166,19 @@ class _SimpleOpusGateway implements OpusGateway {
   Int16List? decode(Uint8List packet) {
     try {
       return _decoder.decode(input: packet);
+    } catch (error) {
+      return null;
+    }
+  }
+
+  @override
+  Int16List? conceal() {
+    try {
+      // opus_codec_dart forwards this value to libopus as 'frame_size',
+      // which is in samples per channel (not milliseconds):
+      // a missing 20ms frame at the decoder's sample rate
+      final samplesPerFrame = _sampleRate * PayloadFormat.frameMillis ~/ 1000;
+      return _decoder.decode(input: null, loss: samplesPerFrame);
     } catch (error) {
       return null;
     }
